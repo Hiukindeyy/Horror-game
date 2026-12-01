@@ -1,0 +1,22 @@
+THE CALL IN THE WOODS - a retro pixel 2D horror game in 5 chapters
+
+Warning: jump scares, screen shake and glitch effects. You can tone down
+or turn off effects in Settings (Reduced scares / VHS effects).
+If the title menu is left untouched for 3 minutes, the Goatman appears and
+starts Chapter 1. Menu activity restarts the timer.
+
+HOW TO PLAY: unzip, then open the-call-in-the-woods.html in a web browser.
+No install needed. Headphones recommended.
+
+CONTROLS
+  WASD / arrows : move          SHIFT : run (loud)      C : sneak
+  E : pick up, hide, talk       F : flashlight          Q : throw a rock
+  SPACE : hold breath           J : journal             ESC : pause
+  M : mute                      Mouse : aim the flashlight
+
+Unlocked chapters are saved in your browser. Mid-chapter checkpoints are
+lost if you reload. Offline, fonts will look a little different.
+
+EDITING: change the files in src/ and run  bash build.sh
+Difficulty settings are in the CHAPTERS table at the top of src/data.js.
+(Some code comments are still in Vietnamese.)

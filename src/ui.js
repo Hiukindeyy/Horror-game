@@ -1,0 +1,297 @@
+/* ====== GIAO DIỆN, ĐIỀU KHIỂN, MÀN HÌNH ====== */
+const keys={}, mouse={x:0,y:0,t:0};
+let uiKey=null, portrait=null, scareT=0, scareReason='';
+let titleIdleTimer=0, titleScareTimer=0, titleFaceTimer=0, titleArtTimer=0, titleScareActive=false;
+let audioPrimed=false;
+const KEYMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ShiftLeft:'run',ShiftRight:'run',KeyC:'sneak',Space:'breath'};
+function clearKeys(){ for(const k in keys) keys[k]=false; document.querySelectorAll('#pad button').forEach(b=>b.classList.remove('held')); }
+for(const event of ['pointerdown','touchstart','keydown','click']){
+  document.addEventListener(event,()=>{
+    if(!audioPrimed) audioPrimed=Snd.init();
+  },{passive:true});
+}
+function stopTitleIdleEvent(){
+  clearTimeout(titleIdleTimer); titleIdleTimer=0;
+  clearTimeout(titleScareTimer); titleScareTimer=0;
+  clearInterval(titleFaceTimer); titleFaceTimer=0;
+  clearInterval(titleArtTimer); titleArtTimer=0;
+  titleScareActive=false;
+  const scene=$('#idleScare');
+  if(scene){ scene.hidden=true; scene.classList.remove('soft'); }
+  const start=$('#startGameButton');
+  if(start) start.classList.remove('idle-target');
+  $('#idleTap').hidden=true;
+}
+function scheduleTitleIdleEvent(){
+  clearTimeout(titleIdleTimer);
+  titleIdleTimer=setTimeout(()=>{
+    if(mode!=='title'||titleScareActive) return;
+    titleScareActive=true;
+    const scene=$('#idleScare'), face=$('#idleFace'), g=face.getContext('2d');
+    scene.hidden=false;
+    scene.classList.toggle('soft',!!progress.soft);
+    Snd.scream(progress.soft);
+    let frame=0;
+    const paint=()=>{
+      lowFace(progress.soft?0:frame++,.9,!progress.soft);
+      g.imageSmoothingEnabled=false;
+      g.clearRect(0,0,face.width,face.height);
+      g.drawImage(faceC,0,0,face.width,face.height);
+    };
+    paint();
+    titleFaceTimer=setInterval(paint,110);
+    const start=$('#startGameButton'), tap=$('#idleTap');
+    if(start){
+      start.classList.add('idle-target');
+      const box=start.getBoundingClientRect();
+      tap.style.left=`${box.left+box.width/2}px`;
+      tap.style.top=`${box.top-24}px`;
+      tap.hidden=false;
+    }
+    titleScareTimer=setTimeout(()=>{
+      if(mode!=='title') return stopTitleIdleEvent();
+      const button=$('#startGameButton');
+      stopTitleIdleEvent();
+      if(button) button.click();
+    },4200);
+  },180000);
+}
+for(const event of ['pointerdown','pointermove','keydown','wheel','touchstart']){
+  document.addEventListener(event,()=>{
+    if(mode==='title'&&!titleScareActive) scheduleTitleIdleEvent();
+  },{passive:true});
+}
+addEventListener('keydown',e=>{
+  if(KEYMAP[e.code]&&(mode==='play'||e.code!=='Space')) e.preventDefault();
+  if(e.code==='KeyM'){ toggleMute(); return; }
+  if(mode==='play'){
+    if(KEYMAP[e.code]) keys[KEYMAP[e.code]]=true;
+    if(e.repeat) return;
+    if(e.code==='KeyE'||e.code==='Enter'){ e.preventDefault(); doInteract(); }
+    else if(e.code==='KeyF') toggleLight();
+    else if(e.code==='KeyQ') throwStone();
+    else if(e.code==='Escape'||e.code==='KeyP') pause();
+    else if(e.code==='KeyJ') journal();
+  } else if(uiKey){
+    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD','Enter','Space','KeyE','Escape'].includes(e.code)){ e.preventDefault(); if(!e.repeat||e.code.startsWith('Arrow')) uiKey(e.code); }
+  }
+});
+addEventListener('keyup',e=>{ if(KEYMAP[e.code]) keys[KEYMAP[e.code]]=false; });
+addEventListener('blur',()=>{ clearKeys(); if(mode==='play') pause(); });
+cv.addEventListener('pointermove',e=>{ if(e.pointerType!=='mouse') return; const r=cv.getBoundingClientRect(); mouse.x=(e.clientX-r.left)/r.width*VW; mouse.y=(e.clientY-r.top)/r.height*VH; mouse.t=2.5; });
+
+for(const b of document.querySelectorAll('[data-hold]')){
+  const k=b.dataset.hold;
+  b.addEventListener('pointerdown',e=>{ e.preventDefault(); keys[k]=true; b.classList.add('held'); try{ b.setPointerCapture(e.pointerId); }catch(_){} });
+  for(const ev of ['pointerup','pointercancel','lostpointercapture']) b.addEventListener(ev,()=>{ keys[k]=false; b.classList.remove('held'); });
+}
+for(const b of document.querySelectorAll('[data-toggle]')) b.addEventListener('pointerdown',e=>{ e.preventDefault(); const k=b.dataset.toggle; keys[k]=!keys[k]; if(k==='run'&&keys.run){ keys.sneak=false; } if(k==='sneak'&&keys.sneak) keys.run=false; document.querySelectorAll('[data-toggle]').forEach(x=>x.classList.toggle('held',!!keys[x.dataset.toggle])); });
+for(const [id,fn] of [['#tAct',doInteract],['#tThrow',throwStone],['#tLight',toggleLight]]) $(id).addEventListener('pointerdown',e=>{ e.preventDefault(); fn(); });
+let muted=false; function toggleMute(){ muted=Snd.toggle(); $('#bMute').textContent=muted?'Sound: off':'Sound: on'; }
+$('#bMute').onclick=e=>{ e.target.blur(); toggleMute(); };
+$('#bPause').onclick=e=>{ e.target.blur(); if(mode==='play') pause(); };
+$('#bFull').onclick=e=>{ e.target.blur(); try{ if(document.fullscreenElement) document.exitFullscreen(); else { const p=document.documentElement.requestFullscreen(); p&&p.catch(()=>{}); } }catch(_){} };
+
+/* bảng chữ có nút bấm */
+function panel({title,sub,lines=[],list,buttons=[],cls='',extra}){
+  if(!cls.includes('title')){
+    clearInterval(titleArtTimer); titleArtTimer=0;
+    document.body.classList.remove('title-screen');
+  }
+  const o=$('#overlay'); o.hidden=false; o.className=cls; const c=$('#card'); c.innerHTML=''; portrait=null;
+  const add=(tag,text,k)=>{ const e=document.createElement(tag); if(text!==undefined) e.textContent=text; if(k) e.className=k; c.appendChild(e); return e; };
+  if(sub) add('div',sub,'sub');
+  if(title) add(cls.includes('title')?'h1':'h2',title);
+  if(extra) extra(c);
+  for(const t of lines) add('p',t);
+  if(list){ const ul=add('ul'); for(const t of list){ const li=document.createElement('li'); li.textContent=t; ul.appendChild(li); } }
+  const w=add('div',undefined,'btns'); const els=[];
+  for(const b of buttons){ const e=document.createElement('button'); e.type='button'; if(b.id) e.id=b.id; e.textContent=b.label; e.disabled=!!b.disabled; e.onclick=()=>{ Snd.init(); Snd.click(); b.fn(); }; w.appendChild(e); els.push(e); }
+  let i=Math.max(0,els.findIndex(e=>!e.disabled)); const opened=performance.now();
+  const sel=()=>els.forEach((e,k)=>e.classList.toggle('sel',k===i));
+  els.forEach((e,k)=>e.addEventListener('pointerenter',()=>{ i=k; sel(); })); sel(); c.scrollTop=0;
+  uiKey=code=>{
+    if(!els.length) return; const n=els.length; const stepTo=d=>{ for(let k=0;k<n;k++){ i=(i+d+n)%n; if(!els[i].disabled) break; } sel(); els[i].scrollIntoView({block:'nearest'}); };
+    if(['ArrowDown','ArrowRight','KeyS','KeyD'].includes(code)) stepTo(1);
+    else if(['ArrowUp','ArrowLeft','KeyW','KeyA'].includes(code)) stepTo(-1);
+    else if(code==='Enter'||code==='Space'||code==='KeyE'){ if(performance.now()-opened>350) els[i].click(); }
+    else if(code==='Escape'){ const back=buttons.findIndex(b=>b.back); if(back>=0) els[back].click(); }
+  };
+}
+function closePanel(){ $('#overlay').hidden=true; uiKey=null; portrait=null; clearKeys(); document.activeElement&&document.activeElement.blur(); }
+function resume(){ closePanel(); mode='play'; document.body.classList.add('playing'); }
+function story(pages,sub,title,done,i=0,sceneIndex=-1){
+  mode='panel';
+  let n=0, timer=null; const text=pages[i];
+  const next=()=>{ if(n<text.length){ n=text.length; line.textContent=text; clearInterval(timer); return; } clearInterval(timer); i<pages.length-1?story(pages,sub,title,done,i+1,sceneIndex):done(); };
+  const extra=sceneIndex<0?undefined:c=>{
+    const frame=document.createElement('div'); frame.className='story-scene-frame';
+    const scene=document.createElement('canvas'); scene.className='story-scene'; scene.setAttribute('role','img'); scene.setAttribute('aria-label',`${title} pixel-art scene`);
+    drawStoryScene(scene,sceneIndex);
+    frame.appendChild(scene); c.appendChild(frame);
+  };
+  panel({sub,title,extra,lines:[''],cls:'story',buttons:[{label:'Next',fn:next}]});
+  const line=$('#card p'); line.setAttribute('aria-label',text);
+  timer=setInterval(()=>{ if(!line.isConnected){ clearInterval(timer); return; } n+=1; line.textContent=text.slice(0,n); if(n%3===0) Snd.key(); if(n>=text.length) clearInterval(timer); },26);
+}
+
+function showTitle(){
+  stopTitleIdleEvent();
+  mode='title'; L=null; document.body.classList.remove('playing'); document.body.classList.add('title-screen'); Snd.ambience(.07,0);
+  const b=[];
+  if(progress.unlocked>0) b.push({label:`Continue: Chapter ${Math.min(progress.unlocked,4)+1}`,fn:()=>beginChapter(Math.min(progress.unlocked,4))});
+  b.push({id:'startGameButton',label:progress.unlocked?'New game':'Start game',fn:()=>beginChapter(0)});
+  b.push({label:'Chapters',fn:chapterSelect});
+  b.push({label:'How to play',fn:()=>howTo(showTitle)});
+  b.push({label:'Settings',fn:()=>settings(showTitle)});
+  panel({title:'The Call in the Woods',cls:'title',extra:c=>{
+    const art=document.createElement('div'); art.className='title-art';
+    const face=document.createElement('canvas'); face.className='title-art-canvas'; face.width=96; face.height=56; face.setAttribute('role','img'); face.setAttribute('aria-label','A pixelated Goatman skull in the static');
+    art.appendChild(face); c.appendChild(art);
+  },lines:['If you hear someone call your name in the woods, don’t answer.','A horror game with jump scares. Headphones recommended.'],buttons:b});
+  const face=$('.title-art-canvas'), g=face.getContext('2d');
+  let frame=0;
+  const paint=()=>{
+    const calm=progress.soft||matchMedia('(prefers-reduced-motion: reduce)').matches;
+    lowFace(calm?0:frame++,.4,!calm);
+    g.imageSmoothingEnabled=false;
+    g.clearRect(0,0,face.width,face.height);
+    g.drawImage(faceC,0,0,face.width,face.height);
+    if(!calm){
+      for(let i=0;i<150;i++){
+        g.fillStyle=Math.random()<.58?'rgba(255,255,255,.72)':'rgba(0,0,0,.85)';
+        g.fillRect(Math.random()*face.width|0,Math.random()*face.height|0,1,1);
+      }
+      for(let i=0;i<3;i++){
+        g.fillStyle=Math.random()<.5?'rgba(235,235,225,.6)':'rgba(0,0,0,.85)';
+        g.fillRect(Math.random()*face.width|0,Math.random()*face.height|0,12+Math.random()*84|0,1);
+      }
+    }
+  };
+  paint();
+  titleArtTimer=setInterval(paint,180);
+  scheduleTitleIdleEvent();
+}
+function chapterSelect(){
+  const b=CHAPTERS.map((c,i)=>({label:i<=progress.unlocked?`${i+1}. ${c.name}  ·  ${'☠'.repeat(i+1)}`:`${i+1}. ??? (beat chapter ${i} to unlock)`,disabled:i>progress.unlocked,fn:()=>beginChapter(i)}));
+  b.push({label:'Back',back:true,fn:showTitle});
+  panel({title:'Chapters',buttons:b});
+}
+function howTo(back){
+  panel({title:'How to play',list:['Move: WASD or arrow keys. Run: hold SHIFT. Sneak: hold C.','E: pick up, hide, talk. F: flashlight. Q: throw a rock. SPACE: hold your breath.','Move the mouse to aim your flashlight.','J: journal. ESC: pause. M: mute.','Red rings are its footsteps. Pink rings are the fake voice. A yellow bar over your head means it’s about to spot you.','The yellow arrow points to the nearest item. The green arrow points to the exit.','Every item you pick up makes it faster, sharper and more likely to hunt near you.'],buttons:[{label:'Back',back:true,fn:back}]});
+}
+function settings(back){
+  panel({title:'Settings',lines:['Easy mode: it is slower and hears less. Your battery and breath last longer.'],buttons:[
+    {label:`Easy mode: ${progress.easy?'ON':'OFF'}`,fn:()=>{ progress.easy=!progress.easy; persist(); settings(back); }},
+    {label:`Reduced scares (calmer, quieter): ${progress.soft?'ON':'OFF'}`,fn:()=>{ progress.soft=!progress.soft; persist(); settings(back); }},
+    {label:`VHS effects (glitches, grain): ${progress.fx?'ON':'OFF'}`,fn:()=>{ progress.fx=!progress.fx; persist(); applyFx(); settings(back); }},
+    {label:'Back',back:true,fn:back}]});
+}
+function applyFx(){ document.body.classList.toggle('crt',progress.fx!==false); }
+function beginChapter(i){
+  Snd.init(); const C=CHAPTERS[i];
+  const go=()=>{ newLevel(i); checkpoint(); resume(); say(`Find ${C.need} ${C.items}. Follow the yellow arrow.`,5); };
+  story(C.intro,`CHAPTER ${i+1} / 5  ·  Difficulty ${'☠'.repeat(i+1)}`,C.name,()=>{ mode='panel'; panel({sub:`CHAPTER ${i+1}`,title:'Before you go',list:[...C.teach,`Goal: collect ${C.need} ${C.items}, then ${C.exit[0].toLowerCase()+C.exit.slice(1)}.`],buttons:[{label:'Enter the woods',fn:go}]}); },0,i);
+}
+function pause(){
+  if(mode!=='play') return; mode='panel'; clearKeys(); Snd.ambience(.03,0);
+  panel({title:'Paused',lines:[`Chapter ${L.ci+1}: ${L.C.name}. Collected ${L.got}/${L.C.need} ${L.C.items}.`],buttons:[
+    {label:'Resume',back:true,fn:resume},{label:'Journal',fn:()=>journal(true)},{label:'How to play',fn:()=>howTo(()=>{ mode='play'; pause(); })},{label:'Settings',fn:()=>settings(()=>{ mode='play'; pause(); })},
+    {label:'Restart chapter',fn:()=>beginChapter(L.ci)},{label:'Main menu',fn:showTitle}]});
+}
+function journal(fromPause){
+  mode='panel'; clearKeys();
+  panel({title:'Journal',sub:'WHAT YOU KNOW ABOUT VY AND ABOUT IT',list:[...MEMORIES.map(m=>m.fact),'The real Vy’s breath fogs in the cold.','The real Vy casts a shadow.','The real Vy’s eyes don’t shine yellow under your light.'],buttons:[{label:'Close',back:true,fn:()=>{ if(fromPause){ mode='play'; pause(); } else resume(); }}]});
+}
+
+/* gặp "Vy" */
+function talkVy(v,said,lit=false){
+  mode='panel'; clearKeys();
+  const opening=v.real?'"Minh? Oh my god, is it really you...? Wait, don’t come closer yet. Ask me something first."':'"Minh! I’ve been looking everywhere for you. Come here, I know the way out."';
+  const b=[{label:lit?'Lower the light':'Shine light on face',fn:()=>{ if(!lit&&L.p.battery<=0) return talkVy(v,'Your flashlight is dead.',false); talkVy(v,said,!lit); }}];
+  MEMORIES.forEach((mem,i)=>{ if(Object.keys(v.asked).length>=2&&!(i in v.asked)) return; b.push({label:`Ask: ${mem.q}`,fn:()=>{ if(!(i in v.asked)) v.asked[i]=v.tells.includes('memory')?mem.wrong[Math.random()*mem.wrong.length|0]:mem.right; talkVy(v,v.asked[i],lit); }}); });
+  b.push({label:'Trust: "Come with me."',fn:()=>trustVy(v)});
+  b.push({label:'Don’t trust. Back away!',fn:()=>rejectVy(v)});
+  b.push({label:'Not sure yet (step away)',back:true,fn:()=>{ L.p.x+=Math.sign(L.p.x-v.x||1)*3; resume(); }});
+  panel({sub:L.C.finale?`${v.name.toUpperCase()}: ONLY ONE OF THE TWO IS REAL`:'LOOK CLOSELY AT WHO’S IN FRONT OF YOU',cls:'vy',extra:c=>{ const k=document.createElement('canvas'); k.width=200; k.height=112; c.appendChild(k); portrait={canvas:k,v,lit}; drawPortrait(k,v,lit); },lines:[said?(said.startsWith('Your flashlight')?said:`"${said.replace(/"/g,'')}"`):opening,`You only have time for 2 questions (asked: ${Object.keys(v.asked).length}).`],buttons:b});
+}
+function trustVy(v){
+  if(L.C.finale){
+    L.vyDone=true; L.vy.forEach(o=>o.gone=true);
+    if(v.real){ L.follower={x:L.p.x,y:L.p.y,trail:[]}; L.chose='real'; resume(); startEscape(); checkpoint(); say('She grabs your hand. "Run!"',4); }
+    else { L.follower={x:L.p.x,y:L.p.y,trail:[]}; L.chose='fake'; resume(); startEscape(); checkpoint(); say('She smiles and follows close behind you.',4); }
+    return;
+  }
+  if(v.real){ v.gone=true; L.vyDone=true; L.p.battery=100; L.p.stones=Math.min(5,L.p.stones+3); resume(); say('It’s really Vy! "Take this battery and these rocks. I’ll lead it away. Meet me up ahead!"',6); const q=farTile(L.p,250); L.m.x=q.x*T+8; L.m.y=q.y*T+8; L.m.state='roam'; L.m.path=[]; L.grace=9; checkpoint(); Snd.pickup(); }
+  else { L.vyDone=true; v.gone=true; resume(); caught('That was not Vy.'); }
+}
+function rejectVy(v){
+  if(L.C.finale){
+    resume();
+    if(v.real){ v.gone=true; say('She starts crying and runs into the dark...',4); }
+    else vyTransform(v,'Her face splits open. IT’S THE GOATMAN! RUN!');
+    if(!L.vy.some(o=>!o.gone)){ L.vyDone=true; L.chose='alone'; startEscape(); checkpoint(); }
+    return;
+  }
+  L.vyDone=true; resume();
+  if(v.real){ v.gone=true; say('"You don’t recognize me?" She turns away, hurt. That was the real Vy.',5); checkpoint(); }
+  else { vyTransform(v,'Her face splits open. IT’S THE GOATMAN! RUN!'); L.p.stones=Math.min(5,L.p.stones+1); }
+}
+
+/* bị bắt */
+function caught(reason){
+  if(mode!=='play') return; mode='scare'; scareT=1.8; scareReason=reason; clearKeys(); Snd.scare(progress.soft); Snd.ambience(0,0); document.body.classList.remove('playing');
+}
+function deathScreen(){
+  mode='panel'; const ci=L.ci, cp=L.cp;
+  panel({title:'It got you',cls:'dead',lines:[scareReason],buttons:[
+    {label:`Retry from checkpoint (${cp?cp.items.filter(i=>i.got).length:0}/${CHAPTERS[ci].need} items)`,fn:()=>{ newLevel(ci,cp); L.cp=cp; if(cp&&cp.at) relocate(); if(!L.C.finale&&L.C.vy&&!L.vyDone&&L.got>=L.C.vy) spawnVy(); resume(); }},
+    {label:'Restart chapter',fn:()=>beginChapter(ci)},{label:'Main menu',fn:showTitle}]});
+}
+function relocate(){ const m=L.m; if(dist(m,L.p)<230){ const q=farTile(L.p,260); m.x=q.x*T+8; m.y=q.y*T+8; } L.grace=Math.max(L.grace,7); }
+function winChapter(){
+  if(mode!=='play') return; mode='panel'; document.body.classList.remove('playing'); Snd.win(); Snd.ambience(.05,0);
+  const i=L.ci, C=L.C, mins=`${Math.floor(L.time/60)}m ${Math.floor(L.time%60)}s`;
+  if(C.finale) return ending(L.chose||'alone',mins);
+  progress.unlocked=Math.max(progress.unlocked,i+1); persist();
+  const after=()=>panel({sub:`YOU SURVIVED CHAPTER ${i+1}`,title:C.name,lines:[`Time: ${mins}.`,`Unlocked Chapter ${i+2}: ${CHAPTERS[i+1].name}. It will be harder.`],buttons:[{label:'Next chapter',fn:()=>beginChapter(i+1)},{label:'Main menu',fn:showTitle}]});
+  story(C.outro,`CHAPTER ${i+1} COMPLETE`,C.name,()=>{ mode='panel'; after(); },0,i);
+}
+function ending(kind,mins){
+  const E_={
+    real:{t:'TRUE ENDING: Daybreak',p:['You both burst out of the cave as the sky begins to lighten. Silver bells ring behind you, and the cave falls silent.','In the car, Vy hangs her duck keychain from the mirror. Neither of you says a word. You don’t need to.']},
+    fake:{t:'BAD ENDING: The Passenger',p:['The two of you leave the woods at dawn. You drive her all the way home.','That night, someone knocks on your door. Two knocks. A pause. Three.','Only now do you remember: the whole way home, she never took a breath.']},
+    alone:{t:'ENDING: Alone',p:['You escape the cave at daybreak. Alone.','A voice calls your name from the woods. This time, you can’t tell whether it’s really Vy.']}
+  }[kind];
+  if(!progress.ends.includes(kind)) progress.ends.push(kind); persist();
+  story(E_.p,'END OF CHAPTER 5',E_.t,()=>{ mode='panel'; panel({sub:'YOU FINISHED THE GAME',title:E_.t,lines:[`Final chapter time: ${mins}.`,`Endings found: ${progress.ends.length}/3.`],buttons:[{label:'Replay final chapter',fn:()=>beginChapter(4)},{label:'Main menu',fn:showTitle}]}); },0,4);
+}
+
+/* HUD */
+const hudCache={};
+function setT(id,v){ if(hudCache[id]!==v){ hudCache[id]=v; $(id).textContent=v; } }
+function setW(id,v){ $(id).style.width=clamp(v,0,100)+'%'; }
+function updateHUD(){
+  const p=L.p;
+  setT('#hChap',`Chapter ${L.ci+1}: ${L.C.name}`);
+  setT('#hTape',tapeStamp(L.time));
+  const goal=L.escape?L.C.exit:(L.C.finale&&L.got>=L.C.need)?'Find the real Vy':`${L.C.items}: ${L.got}/${L.C.need}`; setT('#hGoal',goal[0].toUpperCase()+goal.slice(1));
+  setT('#hDanger',`Danger ${'▮'.repeat(dangerLevel())}${'▯'.repeat(5-dangerLevel())}`);
+  setW('#fBat',p.battery); setW('#fSta',p.stamina); setW('#fBre',p.breath);
+  setT('#hStones',`Rocks: ${p.stones}`);
+  const a=nearInteract(); const pr=$('#prompt'); pr.hidden=!a; if(a) setT('#prompt',`[E] ${a.label}`);
+  const ms=$('#msg'); ms.hidden=!L.msg; if(L.msg) setT('#msg',L.msg.text);
+  const cp=$('#caption'); cp.hidden=!L.caption; if(L.caption) setT('#caption',L.caption.text);
+}
+
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000); last=now; clock+=dt;
+  if(shake>0) shake-=dt; if(flash>0) flash-=dt*1.5;
+  if(mode==='play'){ update(dt); if(mode==='play'){ drawWorld(); retro(L.ci,glitchLevel()); drawRetroOverlay(); updateHUD(); } }
+  else if(mode==='scare'){ scareT-=dt; drawScare(1.8-scareT); if(scareT<=0) deathScreen(); }
+  else if(!L){ drawTitle(); retro(0,(clock%9)<.5?.45:.04); }
+  else if(portrait) drawPortrait(portrait.canvas,portrait.v,portrait.lit);
+  requestAnimationFrame(frame);
+}
+applyFx(); showTitle(); requestAnimationFrame(frame);

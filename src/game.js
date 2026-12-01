@@ -1,0 +1,328 @@
+/* ====== LÕI GAME ====== */
+const $=s=>document.querySelector(s);
+const cv=$('#screen'), ctx=cv.getContext('2d'); ctx.imageSmoothingEnabled=false;
+const [darkC,dk]=(()=>{ const c=document.createElement('canvas'); c.width=VW; c.height=VH; return [c,c.getContext('2d')]; })();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const angDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+const SAVE='tieng-goi-trong-rung-v1';
+let progress={unlocked:0,easy:false,soft:false,fx:true,best:null,ends:[]};
+try{ Object.assign(progress,JSON.parse(localStorage.getItem(SAVE))||{}); }catch(e){}
+const persist=()=>{ try{ localStorage.setItem(SAVE,JSON.stringify(progress)); }catch(e){} };
+
+let mode='title', L=null, clock=0, shake=0, flash=0;
+
+/* ---------- độ khó: tăng theo chương VÀ theo từng món đồ ---------- */
+function tuning(){
+  const C=L.C, p=L.got/C.need, esc=L.escape?1:0, e=progress.easy;
+  return {
+    speed:C.speed*(1+.28*p+.12*esc)*(e?.85:1),
+    chase:Math.min(98,C.chase*(1+.1*p+.04*esc))*(e?.87:1),
+    sight:C.sight*(1+.22*p)*(e?.8:1),
+    hear:C.hear*(1+.25*p+.1*esc)*(e?.8:1),
+    notice:C.notice*(1-.28*p)*(e?1.5:1),
+    track:clamp(.12+.5*p+.25*esc,0,.85)*(e?.6:1),   // xác suất đi tuần về phía bạn
+    drain:C.drain*(e?.65:1)
+  };
+}
+const dangerLevel=()=>L.escape?5:Math.min(4,1+Math.floor(L.got/L.C.need*4));
+
+/* ---------- tạo màn ---------- */
+function newLevel(ci,cp){
+  const C=CHAPTERS[ci], map=makeMap(ci), r=rng((Math.random()*1e9)|0);
+  const items=cp?cp.items.map(i=>({...i})):spread(map,C.need,r,[map.start,map.exit],11).map(p=>({x:p.x,y:p.y,got:false}));
+  const bats=cp?cp.bats.map(i=>({...i})):spread(map,C.batteries,r,[map.start,...items],6).map(p=>({x:p.x,y:p.y,got:false}));
+  const rocks=cp?cp.rocks.map(i=>({...i})):spread(map,C.stones,r,[map.start,...items,...bats],5).map(p=>({x:p.x,y:p.y,got:false}));
+  L={ ci,C,map,items,bats,rocks, got:items.filter(i=>i.got).length, escape:false, time:cp?cp.time:0,
+    p:{x:map.start.x*T+8,y:map.start.y*T+8,ang:-.6,battery:100,light:true,stamina:100,stones:cp?cp.stonesHeld:1,breath:100,hidden:null,holding:false,gasp:0,tired:false,stepT:0,moving:false},
+    m:null, noises:[], thrown:null, vy:[], vyDone:cp?cp.vyDone:false, vySpawned:false, follower:null, grace:C.grace*(progress.easy?1.5:1), lureT:rnd(14,24), ev:null, evT:rnd(20,30), staticT:0, songT:rnd(8,14), heartT:0, cricketT:1, caption:null, msg:null, decoyEyes:null, eyeT:12 };
+  if(cp&&cp.at){ L.p.x=cp.at.x; L.p.y=cp.at.y; L.grace=7; }
+  spawnMonster(true);
+  if(cp&&cp.chose){ L.chose=cp.chose; if(cp.chose!=='alone') L.follower={x:L.p.x,y:L.p.y,trail:[]}; }
+  if(L.got>=C.need) completeCollection(true);
+}
+function checkpoint(){
+  L.cp={ items:L.items.map(i=>({...i})), bats:L.bats.map(i=>({...i})), rocks:L.rocks.map(i=>({...i})), time:L.time, stonesHeld:L.p.stones, vyDone:L.vyDone, chose:L.chose, at:{x:L.p.x,y:L.p.y} };
+}
+function farTile(from,minPx){
+  const pool=L.map.open.filter(o=>Math.hypot(o.x*T+8-from.x,o.y*T+8-from.y)>=minPx);
+  const a=pool.length?pool:L.map.open; return a[Math.random()*a.length|0];
+}
+function spawnMonster(initial){
+  const s=farTile(L.p,230);
+  L.m={x:s.x*T+8,y:s.y*T+8,ang:0,state:'roam',path:[],target:null,wait:0,notice:0,lost:0,search:0,repath:0,stepT:0,stun:0,sawHide:false,sniff:0};
+}
+
+/* ---------- lưới ---------- */
+const tileAt=(tx,ty)=>(tx<0||ty<0||tx>=L.map.w||ty>=L.map.h)?'X':L.map.g[ty][tx];
+const solidPx=(x,y)=>SOLID.has(tileAt(Math.floor(x/T),Math.floor(y/T)));
+function move(e,dx,dy,rad){
+  const hit=(x,y)=>solidPx(x-rad,y-rad)||solidPx(x+rad,y-rad)||solidPx(x-rad,y+rad)||solidPx(x+rad,y+rad);
+  let moved=false;
+  if(dx&&!hit(e.x+dx,e.y)){ e.x+=dx; moved=true; }
+  if(dy&&!hit(e.x,e.y+dy)){ e.y+=dy; moved=true; }
+  return moved;
+}
+function findPath(from,to){
+  const w=L.map.w, s=Math.floor(from.x/T)+Math.floor(from.y/T)*w; let gx=Math.floor(to.x/T), gy=Math.floor(to.y/T);
+  if(SOLID.has(tileAt(gx,gy))){ const n=[[0,1],[0,-1],[1,0],[-1,0]].find(([a,b])=>!SOLID.has(tileAt(gx+a,gy+b))); if(!n) return []; gx+=n[0]; gy+=n[1]; }
+  const goal=gx+gy*w; if(s===goal) return [];
+  const prev=new Int32Array(w*L.map.h).fill(-1); prev[s]=s; const q=[s];
+  for(let h=0;h<q.length;h++){ const k=q[h]; if(k===goal) break; const x=k%w,y=k/w|0;
+    for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){ const nk=x+a+(y+b)*w; if(!SOLID.has(tileAt(x+a,y+b))&&prev[nk]<0){ prev[nk]=k; q.push(nk); } } }
+  if(prev[goal]<0) return [];
+  const path=[]; for(let k=goal;k!==s;k=prev[k]) path.push({x:(k%w)*T+8,y:(k/w|0)*T+8});
+  return path.reverse();
+}
+function los(a,b){
+  const d=dist(a,b), n=Math.ceil(d/5);
+  for(let i=1;i<n;i++){ const t=i/n; if(OPAQUE.has(tileAt(Math.floor((a.x+(b.x-a.x)*t)/T),Math.floor((a.y+(b.y-a.y)*t)/T)))) return false; }
+  return true;
+}
+function castRay(x,y,a,len){
+  const dx=Math.cos(a), dy=Math.sin(a);
+  for(let d=3;d<len;d+=3){ if(OPAQUE.has(tileAt(Math.floor((x+dx*d)/T),Math.floor((y+dy*d)/T)))) return Math.min(len,d+9); }
+  return len;
+}
+
+/* ---------- tiếng động ---------- */
+function makeNoise(x,y,radius,quietRing){
+  const t=tuning(); const R_=radius*t.hear;
+  if(!quietRing) L.noises.push({x,y,r:R_,t:0});
+  const m=L.m; if(!m||L.grace>0||m.stun>0||m.state==='chase') return;
+  let d=Math.hypot(m.x-x,m.y-y); if(!los(m,{x,y})) d*=1.25;
+  if(d<R_){ m.state='investigate'; m.target={x,y}; m.path=findPath(m,m.target); m.wait=0; }
+}
+function say(text,t=3.5){ L.msg={text,t}; }
+function caption(text,t=3.2){ L.caption={text,t}; }
+
+/* ---------- người chơi ---------- */
+function updatePlayer(dt){
+  const p=L.p, t=tuning();
+  if(p.light){ p.battery=Math.max(0,p.battery-t.drain*dt); if(p.battery<=0){ p.light=false; say('Battery dead! Find a spare.'); Snd.click(); } }
+  if(p.gasp>0) p.gasp-=dt;
+  p.holding=!!keys.breath&&p.gasp<=0&&p.breath>0;
+  if(p.holding){ p.breath-=(progress.easy?11:16)*dt; if(p.breath<=0){ p.breath=0; p.holding=false; p.gasp=2.2; Snd.gasp(); say('You gasp for air!'); makeNoise(p.x,p.y,120); } }
+  else p.breath=Math.min(100,p.breath+22*dt);
+  let ix=(keys.right?1:0)-(keys.left?1:0), iy=(keys.down?1:0)-(keys.up?1:0);
+  if(p.hidden){ p.moving=false; p.stamina=Math.min(100,p.stamina+16*dt); return; }
+  p.moving=!!(ix||iy);
+  const sneak=keys.sneak||p.holding;
+  if(p.tired&&p.stamina>35) p.tired=false;
+  const run=keys.run&&!sneak&&p.moving&&!p.tired;
+  if(run){ p.stamina-=24*dt; if(p.stamina<=0){ p.stamina=0; p.tired=true; say('Out of breath...'); Snd.gasp(); makeNoise(p.x,p.y,70); } }
+  else p.stamina=Math.min(100,p.stamina+(p.moving?9:17)*dt);
+  if(p.moving){
+    const len=Math.hypot(ix,iy); ix/=len; iy/=len;
+    const sp=(run?102:sneak?31:p.tired?44:60)*dt;
+    const before={x:p.x,y:p.y};
+    move(p,ix*sp,0,4); move(p,0,iy*sp,4);
+    if(mouse.t<=0) p.ang+=angDiff(Math.atan2(iy,ix),p.ang)*Math.min(1,dt*12);
+    if(dist(before,p)>.05){
+      p.stepT-=dt;
+      const under=tileAt(Math.floor(p.x/T),Math.floor(p.y/T));
+      if(p.stepT<=0){
+        p.stepT=run?.24:sneak?.62:.4;
+        if(under==='t'&&!sneak){ Snd.twig(); makeNoise(p.x,p.y,run?190:130); caption('*SNAP* — you stepped on a dry branch',1.6); }
+        else { Snd.step(run?.2:sneak?.025:.09); if(run) makeNoise(p.x,p.y,145); else if(!sneak) makeNoise(p.x,p.y,62); else makeNoise(p.x,p.y,15,true); }
+      }
+    }
+  }
+  if(mouse.t>0){ mouse.t-=dt; const cam=camera(); p.ang=Math.atan2(mouse.y+cam.y-p.y,mouse.x+cam.x-p.x); }
+  // tự nhặt pin và đá
+  for(const b of L.bats) if(!b.got&&Math.hypot(b.x*T+8-p.x,b.y*T+8-p.y)<11){ b.got=true; p.battery=Math.min(100,p.battery+45); Snd.click(); say('+ Battery (flashlight recharged)'); }
+  for(const s of L.rocks) if(!s.got&&p.stones<5&&Math.hypot(s.x*T+8-p.x,s.y*T+8-p.y)<11){ s.got=true; p.stones++; Snd.click(); say('+ Rock (Q to throw)'); }
+  // tới lối thoát
+  if(L.escape&&Math.hypot(L.map.exit.x*T+8-p.x,L.map.exit.y*T+8-p.y)<14) winChapter();
+}
+const HIDE_NAME={b:'the bush',l:'the hollow log',c:'the wardrobe'};
+function nearInteract(){
+  const p=L.p;
+  if(p.hidden) return {type:'unhide',label:'Exit hiding'};
+  for(const it of L.items) if(!it.got&&Math.hypot(it.x*T+8-p.x,it.y*T+8-p.y)<17) return {type:'item',it,label:'Pick up '+L.C.item};
+  for(const v of L.vy) if(!v.gone&&dist(v,p)<24) return {type:'vy',v,label:'Talk to "Vy"'};
+  let best=null,bd=17;
+  const tx=Math.floor(p.x/T), ty=Math.floor(p.y/T);
+  for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){ const c=tileAt(tx+i,ty+j); if(!HIDE_NAME[c]) continue; const d=Math.hypot((tx+i)*T+8-p.x,(ty+j)*T+8-p.y); if(d<bd+4){ bd=d; best={type:'hide',x:(tx+i)*T+8,y:(ty+j)*T+8,c,label:'Hide in '+HIDE_NAME[c]}; } }
+  return best;
+}
+function doInteract(){
+  if(mode!=='play') return; const a=nearInteract(); if(!a) return; const p=L.p, m=L.m;
+  if(a.type==='hide'){
+    m.sawHide=m.state==='chase'&&m.lost<.15&&dist(m,p)<95;
+    p.hidden={x:a.x,y:a.y,c:a.c,fromX:p.x,fromY:p.y}; p.x=a.x; p.y=a.y; p.lightBefore=p.light; p.light=false; Snd.hide();
+    say(m.sawHide?'It SAW you go in!':'Hidden. Hold SPACE to hold your breath when it’s close.');
+  } else if(a.type==='unhide'){ p.x=p.hidden.fromX; p.y=p.hidden.fromY; p.hidden=null; p.light=p.lightBefore&&p.battery>0; Snd.hide(); }
+  else if(a.type==='item'){
+    a.it.got=true; L.got++; Snd.pickup(); shake=.25;
+    // mỗi món đồ đánh thức một chuyện lạ
+    setTimeout(()=>{ if(L&&mode==='play'&&!L.ev) triggerEvent(['tape','whisper','figure',progress.soft?'whisper':'face'][(L.got-1+L.ci)%4]); },1400);
+    if(L.got>=L.C.need) completeCollection(false);
+    else {
+      say(`${L.C.items[0].toUpperCase()+L.C.items.slice(1)}: ${L.got}/${L.C.need}. It’s getting more aggressive...`,4);
+      if(L.got===1) L.grace=Math.min(L.grace,3);
+      Snd.bleat(.3,clamp((L.m.x-p.x)/200,-1,1));
+      // từ món thứ hai, nó được kéo về gần khu vực bạn
+      if(L.got>=2&&dist(m,p)>260&&m.state!=='chase'){ const s=farTile(p,170); const near=L.map.open.filter(o=>{const d=Math.hypot(o.x*T-p.x,o.y*T-p.y); return d>150&&d<230;}); const q=near.length?near[Math.random()*near.length|0]:s; m.x=q.x*T+8; m.y=q.y*T+8; m.path=[]; m.state='roam'; }
+      checkpoint();
+    }
+    if(!L.vySpawned&&!L.vyDone&&L.C.vy&&!L.C.finale&&L.got>=Math.min(L.C.vy,L.C.need-1)) spawnVy();
+  } else if(a.type==='vy') talkVy(a.v);
+}
+function completeCollection(restoring){
+  if(L.C.finale&&!L.vyDone){ spawnFinalVy(); say('All 6 bells. TWO voices that sound like Vy are calling. Follow the white arrow.',7); }
+  else { startEscape(); }
+  if(!restoring){ checkpoint(); Snd.bleat(.55,0); }
+}
+function startEscape(){
+  L.escape=true; L.grace=0; say(`${L.C.exit.toUpperCase()}! It knows you’re trying to escape.`,6); shake=.6; L.pingT=1.5;
+}
+function throwStone(){
+  if(mode!=='play') return; const p=L.p;
+  if(p.hidden){ say('You can’t throw while hiding.',2); return; }
+  if(p.stones<=0){ say('You’re out of rocks.',2); return; }
+  if(L.thrown) return;
+  p.stones--; const len=castRay(p.x,p.y,p.ang,105)-12;
+  L.thrown={x0:p.x,y0:p.y,x1:p.x+Math.cos(p.ang)*Math.max(8,len),y1:p.y+Math.sin(p.ang)*Math.max(8,len),t:0}; Snd.step(.1);
+}
+function toggleLight(){
+  if(mode!=='play'||L.p.hidden) return; const p=L.p;
+  if(!p.light&&p.battery<=0){ say('The flashlight is dead.',2); return; }
+  p.light=!p.light; Snd.click(); makeNoise(p.x,p.y,24,true);
+}
+
+/* ---------- GOATMAN ---------- */
+function canSee(m,p){
+  if(p.hidden) return false;
+  const t=tuning(), d=dist(m,p);
+  let range=t.sight*(p.light?1.35:.62)*(keys.sneak?.8:1);
+  if(tileAt(Math.floor(p.x/T),Math.floor(p.y/T))==='t') range*=1;
+  if(d<18) return los(m,p);
+  const half=m.state==='chase'?2.4:1.05;
+  return d<range&&Math.abs(angDiff(Math.atan2(p.y-m.y,p.x-m.x),m.ang))<half&&los(m,p);
+}
+function pickRoam(){
+  const m=L.m, p=L.p, t=tuning(); let q;
+  if(Math.random()<t.track){ const near=L.map.open.filter(o=>Math.hypot(o.x*T-p.x,o.y*T-p.y)<110); q=near[Math.random()*near.length|0]; }
+  if(!q) q=farTile(m,120);
+  m.target={x:q.x*T+8,y:q.y*T+8}; m.path=findPath(m,m.target);
+}
+function follow(dt,speed){
+  const m=L.m; if(!m.path.length) return true;
+  const n=m.path[0], dx=n.x-m.x, dy=n.y-m.y, d=Math.hypot(dx,dy), s=speed*dt;
+  if(d<=s){ m.x=n.x; m.y=n.y; m.path.shift(); } else { m.x+=dx/d*s; m.y+=dy/d*s; }
+  if(d>.5) m.ang+=angDiff(Math.atan2(dy,dx),m.ang)*Math.min(1,dt*9);
+  m.stepT-=dt;
+  if(m.stepT<=0){ m.stepT=clamp(17/speed,.18,.55); const dd=dist(m,L.p); if(dd<230){ const v=.34*(1-dd/230); Snd.hoof(v,clamp((m.x-L.p.x)/130,-1,1)); if(dd<190) L.noises.push({x:m.x,y:m.y,r:13,t:0,beast:true}); } }
+  return !m.path.length;
+}
+function beginChase(){
+  const m=L.m; if(m.state==='chase') return;
+  m.state='chase'; m.lost=0; m.repath=0; m.notice=1; Snd.spotted(); shake=.35; caption('IT SEES YOU. RUN!',2);
+}
+function updateMonster(dt){
+  const m=L.m, p=L.p, t=tuning();
+  if(L.grace>0){ L.grace-=dt; return; }
+  if(m.stun>0){ m.stun-=dt; return; }
+  const sees=canSee(m,p);
+  if(m.state!=='chase'){
+    if(sees){ const d=dist(m,p); m.notice+=dt/t.notice*(d<45?2.2:1); m.ang+=angDiff(Math.atan2(p.y-m.y,p.x-m.x),m.ang)*Math.min(1,dt*3); if(m.notice>=1) beginChase(); }
+    else m.notice=Math.max(0,m.notice-dt*.7);
+  }
+  // khi đang trốn: nín thở nếu nó ở gần
+  if(p.hidden&&m.state!=='chase'){
+    const d=dist(m,p);
+    if(d<38&&!p.holding){ m.sniff+=dt/(progress.easy?2:1.15); if(m.sniff>=1){ caught('It heard you breathing.'); return; } }
+    else m.sniff=Math.max(0,m.sniff-dt*.8);
+  } else m.sniff=0;
+
+  if(m.state==='chase'){
+    if(sees){ m.lost=0; m.target={x:p.x,y:p.y}; } else { m.lost+=dt; if(m.lost<.9&&!p.hidden) m.target={x:p.x,y:p.y}; }
+    m.repath-=dt; if(m.repath<=0){ m.repath=.28; m.path=findPath(m,m.target); }
+    if(!m.path.length&&!p.hidden&&sees){ const d=dist(m,p)||1; move(m,(p.x-m.x)/d*t.chase*dt,(p.y-m.y)/d*t.chase*dt,3); }
+    else follow(dt,t.chase);
+    if(p.hidden){
+      if(m.sawHide&&dist(m,p)<24){ caught('It saw where you hid.'); return; }
+      if(!m.sawHide&&m.lost>1.2){ startSearch(m.target,4.5); }
+    } else if(m.lost>3.6){ startSearch(m.target,5); }
+  } else if(m.state==='investigate'){
+    if(follow(dt,t.speed*1.28)) startSearch(m.target,3.2);
+  } else if(m.state==='search'){
+    m.search-=dt;
+    if(m.wait>0){ m.wait-=dt; m.ang+=dt*2.3*(m.spin||1); }
+    else if(follow(dt,t.speed)){
+      m.wait=rnd(.5,1.3); m.spin=Math.random()<.5?-1:1;
+      const near=L.map.open.filter(o=>Math.hypot(o.x*T-m.hub.x,o.y*T-m.hub.y)<56); const q=near[Math.random()*near.length|0];
+      if(q) m.path=findPath(m,{x:q.x*T+8,y:q.y*T+8});
+    }
+    if(m.search<=0){ m.state='roam'; m.path=[]; }
+  } else { // roam
+    if(m.wait>0){ m.wait-=dt; m.ang+=dt*1.4; }
+    else if(!m.path.length) pickRoam();
+    else if(follow(dt,t.speed)&&Math.random()<.5) m.wait=rnd(.6,2);
+  }
+  if(!p.hidden&&dist(m,p)<10.5) caught(m.state==='chase'?'It caught up with you.':'You walked right into it in the dark.');
+}
+function startSearch(at,dur){ const m=L.m; m.state='search'; m.hub={x:at.x,y:at.y}; m.search=dur; m.wait=.8; m.spin=1; m.path=[]; m.notice=.2; m.sawHide=false; }
+
+/* ---------- giọng dụ ---------- */
+function updateLure(dt){
+  if(!L.C.lure||L.grace>0||L.m.state==='chase') return;
+  L.lureT-=dt; if(L.lureT>0) return;
+  L.lureT=rnd(19,34)-L.got*1.6;
+  const d=dist(L.m,L.p); if(d<60||L.p.hidden) return;
+  const line=LURES[Math.random()*LURES.length|0], pan=clamp((L.m.x-L.p.x)/140,-1,1);
+  Snd.call(clamp(.22*(1-d/600),.05,.2),pan); Snd.speak(line);
+  caption(`"Vy’s" voice from ${direction(L.m)}: ${line}`,4.2);
+  L.noises.push({x:L.m.x,y:L.m.y,r:26,t:0,voice:true});
+}
+function direction(t){ const a=Math.atan2(t.y-L.p.y,t.x-L.p.x); return ['the east','the southeast','the south','the southwest','the west','the northwest','the north','the northeast'][(Math.round(a/(Math.PI/4))+8)%8]; }
+
+/* ---------- "VY" ---------- */
+function makeVy(real,tellCount,at){
+  const tells=real?[]:['breath','shadow','eyes','memory'].sort(()=>Math.random()-.5).slice(0,tellCount);
+  return {x:at.x*T+8,y:at.y*T+8,real,tells,gone:false,asked:{}};
+}
+function vySpot(minD,maxD,other){
+  const pool=L.map.open.filter(o=>{ const d=Math.hypot(o.x*T-L.p.x,o.y*T-L.p.y); return d>minD&&d<maxD&&(!other||Math.hypot(o.x*T-other.x,o.y*T-other.y)>90); });
+  return pool.length?pool[Math.random()*pool.length|0]:farTile(L.p,minD);
+}
+function spawnVy(){
+  L.vySpawned=true; const v=makeVy(Math.random()<.4, L.ci===2?3:2, vySpot(90,200)); L.vy=[v];
+  setTimeout(()=>{ if(L&&mode==='play') { say('Someone is waiting in the woods... (follow the white arrow)',5); Snd.call(.14,clamp((v.x-L.p.x)/140,-1,1)); } },3800);
+}
+function spawnFinalVy(){
+  L.vySpawned=true; const a=makeVy(true,0,vySpot(110,320)); const b=makeVy(false,1,vySpot(110,360,a));
+  L.vy=Math.random()<.5?[a,b]:[b,a]; L.vy.forEach((v,i)=>v.name=i?'Second Vy':'First Vy');
+}
+function vyTransform(v,msg){
+  v.gone=true; const m=L.m; m.x=v.x; m.y=v.y; m.path=[]; m.stun=progress.easy?3.2:2.2; L.grace=0; m.state='chase'; m.target={x:L.p.x,y:L.p.y}; m.lost=0; m.sawHide=false;
+  Snd.scare(progress.soft); shake=.8; if(!progress.soft) flash=.35; say(msg,4.5);
+}
+
+/* ---------- vòng cập nhật ---------- */
+function update(dt){
+  L.time+=dt;
+  updatePlayer(dt); if(mode!=='play') return;
+  updateMonster(dt); if(mode!=='play') return;
+  updateLure(dt);
+  updateEvents(dt);
+  const p=L.p, m=L.m;
+  if(L.thrown){ const s=L.thrown; s.t+=dt*2.6; if(s.t>=1){ const d=Math.hypot(s.x1-p.x,s.y1-p.y); Snd.throwHit(clamp(.4*(1-d/300),.08,.4),clamp((s.x1-p.x)/120,-1,1));
+    if(m.state==='chase'&&m.lost>1) startSearch({x:s.x1,y:s.y1},3.5);
+    makeNoise(s.x1,s.y1,230); L.thrown=null; } }
+  if(L.follower){ const f=L.follower; f.trail.push({x:p.x,y:p.y}); if(f.trail.length>26){ const q=f.trail.shift(); f.x=q.x; f.y=q.y; } }
+  if(L.escape){ L.pingT-=dt; if(L.pingT<=0){ L.pingT=progress.easy?13:Math.max(6.5,11-L.ci); if(m.state!=='chase'&&!p.hidden){ m.state='investigate'; m.target={x:p.x,y:p.y}; m.path=findPath(m,m.target); Snd.bleat(.35,clamp((m.x-p.x)/150,-1,1)); caption('A goat bellows... it’s tracking you.',2.5); } } }
+  for(const n of L.noises) n.t+=dt; L.noises=L.noises.filter(n=>n.t<.9);
+  if(L.msg){ L.msg.t-=dt; if(L.msg.t<=0) L.msg=null; }
+  if(L.caption){ L.caption.t-=dt; if(L.caption.t<=0) L.caption=null; }
+  // tim đập, dế ngừng kêu khi nó ở gần
+  const d=dist(m,p), near=L.grace>0?0:clamp(1-(d-30)/170,0,1), chasing=m.state==='chase';
+  L.heartT-=dt; if((near>.08||chasing)&&L.heartT<=0){ L.heartT=chasing?.42:1.15-near*.6; Snd.heart(.14+near*.3); }
+  L.cricketT-=dt; if(L.cricketT<=0){ L.cricketT=rnd(.5,1.6); if(near<.25&&!chasing&&!L.C.cave) Snd.cricket(.018); }
+  Snd.ambience(.09+L.ci*.012,chasing?.11:L.escape?.065:(L.got/L.C.need)*.03+near*.03);
+  // đôi mắt ảo ở rìa bóng tối, dày hơn ở chương sau
+  L.eyeT-=dt; if(L.eyeT<=0){ L.eyeT=rnd(11,24)-L.ci*1.5; const a=p.ang+rnd(1.2,2.4)*(Math.random()<.5?-1:1), r=rnd(62,100); const q={x:p.x+Math.cos(a)*r,y:p.y+Math.sin(a)*r}; if(los(p,q)&&!solidPx(q.x,q.y)) L.decoyEyes={...q,t:1.4}; }
+  if(L.decoyEyes){ L.decoyEyes.t-=dt; const q=L.decoyEyes; if(q.t<=0||(p.light&&Math.abs(angDiff(Math.atan2(q.y-p.y,q.x-p.x),p.ang))<.45)) L.decoyEyes=null; }
+}
