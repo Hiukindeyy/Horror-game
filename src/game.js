@@ -12,6 +12,7 @@ try{ Object.assign(progress,JSON.parse(localStorage.getItem(SAVE))||{}); }catch(
 const persist=()=>{ try{ localStorage.setItem(SAVE,JSON.stringify(progress)); }catch(e){} };
 
 let mode='title', L=null, clock=0, shake=0, flash=0;
+let checkpointAutoElapsed=0, checkpointAutoPoll=0;
 
 /* ---------- độ khó: tăng theo chương VÀ theo từng món đồ ---------- */
 function tuning(){
@@ -38,24 +39,119 @@ function audioSurfaceForTile(tile){
 /* ---------- tạo màn ---------- */
 function newLevel(ci,cp){
   const C=CHAPTERS[ci], map=makeMap(ci), r=rng((Math.random()*1e9)|0);
-  const items=cp?cp.items.map(i=>({...i})):spread(map,C.need,r,[map.start,map.exit],11).map(p=>({x:p.x,y:p.y,got:false}));
-  const bats=cp?cp.bats.map(i=>({...i})):spread(map,C.batteries,r,[map.start,...items],6).map(p=>({x:p.x,y:p.y,got:false}));
-  const rocks=cp?cp.rocks.map(i=>({...i})):spread(map,C.stones,r,[map.start,...items,...bats],5).map(p=>({x:p.x,y:p.y,got:false}));
+  const items=cp&&Array.isArray(cp.items)?cp.items.map(i=>({...i})):spread(map,C.need,r,[map.start,map.exit],11).map(p=>({x:p.x,y:p.y,got:false}));
+  const bats=cp&&Array.isArray(cp.bats)?cp.bats.map(i=>({...i})):spread(map,C.batteries,r,[map.start,...items],6).map(p=>({x:p.x,y:p.y,got:false}));
+  const rocks=cp&&Array.isArray(cp.rocks)?cp.rocks.map(i=>({...i})):spread(map,C.stones,r,[map.start,...items,...bats],5).map(p=>({x:p.x,y:p.y,got:false}));
   const side=C.sideQuest;
   const sideCharacter=side?(cp&&cp.sideCharacter?{...cp.sideCharacter}:spread(map,1,r,[map.start,map.exit,...items],7)[0]):null;
-  const sideItems=side?(cp&&cp.sideItems?cp.sideItems.map(i=>({...i})):spread(map,side.need,r,[map.start,map.exit,...items,...bats,...rocks,sideCharacter],10).map(p=>({x:p.x,y:p.y,got:false}))):[];
+  const sideItems=side?(cp&&Array.isArray(cp.sideItems)?cp.sideItems.map(i=>({...i})):spread(map,side.need,r,[map.start,map.exit,...items,...bats,...rocks,sideCharacter],10).map(p=>({x:p.x,y:p.y,got:false}))):[];
   const sideQuest=side?(cp&&cp.sideQuest?{...cp.sideQuest}:{accepted:false,turnedIn:false}):null;
-  L={ ci,C,map,items,bats,rocks, got:items.filter(i=>i.got).length, escape:false, time:cp?cp.time:0,
+  L={ ci,C,map,items,bats,rocks, got:items.filter(i=>i.got).length, escape:false, time:cp&&Number.isFinite(cp.time)?cp.time:0,
     sideCharacter,sideItems,sideQuest,
-    p:{x:map.start.x*T+8,y:map.start.y*T+8,ang:-.6,vx:0,vy:0,battery:100,light:true,stamina:100,stones:cp?cp.stonesHeld:1,breath:100,hidden:null,holding:false,gasp:0,tired:false,stepT:0,moving:false},
-    m:null, noises:[], thrown:null, vy:[], vyDone:cp?cp.vyDone:false, vySpawned:false, follower:null, grace:C.grace*(progress.easy?1.5:1), lureT:rnd(14,24), ev:null, evT:rnd(20,30), caption:null, msg:null, decoyEyes:null, eyeT:12 };
-  if(cp&&cp.at){ L.p.x=cp.at.x; L.p.y=cp.at.y; L.grace=7; }
+    p:{x:map.start.x*T+8,y:map.start.y*T+8,ang:-.6,vx:0,vy:0,battery:100,light:true,stamina:100,stones:cp&&Number.isFinite(cp.stonesHeld)?clamp(cp.stonesHeld,0,5):1,breath:100,hidden:null,holding:false,gasp:0,tired:false,stepT:0,moving:false},
+    m:null, noises:[], thrown:null, vy:[], vyDone:!!(cp&&cp.vyDone), vySpawned:false, follower:null, grace:C.grace*(progress.easy?1.5:1), lureT:rnd(14,24), ev:null, evT:rnd(20,30), caption:null, msg:null, decoyEyes:null, eyeT:12 };
+  if(cp&&cp.at&&Number.isFinite(cp.at.x)&&Number.isFinite(cp.at.y)){ L.p.x=cp.at.x; L.p.y=cp.at.y; L.grace=7; }
   spawnMonster(true);
   if(cp&&cp.chose){ L.chose=cp.chose; if(cp.chose!=='alone') L.follower={x:L.p.x,y:L.p.y,trail:[]}; }
   if(L.got>=C.need) completeCollection(true);
 }
 function checkpoint(){
   L.cp={ items:L.items.map(i=>({...i})), bats:L.bats.map(i=>({...i})), rocks:L.rocks.map(i=>({...i})), sideItems:L.sideItems.map(i=>({...i})), sideCharacter:L.sideCharacter?{...L.sideCharacter}:null, sideQuest:L.sideQuest?{...L.sideQuest}:null, time:L.time, stonesHeld:L.p.stones, vyDone:L.vyDone, chose:L.chose, at:{x:L.p.x,y:L.p.y} };
+}
+function saveCheckpoint(reason,options){
+  const saved=SaveSystem.save(reason,options);
+  if(saved) checkpointAutoElapsed=0;
+  return saved;
+}
+function captureCheckpoint(){
+  const player=L.p;
+  return {
+    chapter:L.ci,
+    player:{x:player.x,y:player.y,angle:player.ang,battery:player.battery,stamina:player.stamina,breath:player.breath,stones:player.stones,light:player.light,tired:player.tired},
+    items:L.items.map(({x,y,got})=>({x,y,got:!!got})),
+    batteries:L.bats.map(({x,y,got})=>({x,y,got:!!got})),
+    rocks:L.rocks.map(({x,y,got})=>({x,y,got:!!got})),
+    sideItems:L.sideItems.map(({x,y,got})=>({x,y,got:!!got})),
+    ...(L.sideCharacter?{sideCharacter:{x:L.sideCharacter.x,y:L.sideCharacter.y,gone:!!L.sideCharacter.gone}}:{}),
+    ...(L.sideQuest?{sideQuest:{accepted:!!L.sideQuest.accepted,turnedIn:!!L.sideQuest.turnedIn}}:{}),
+    time:L.time,
+    escape:!!L.escape,
+    vyDone:!!L.vyDone,
+    vySpawned:!!L.vySpawned,
+    vy:L.vy.map(v=>{
+      const asked={};
+      for(const [key,value] of Object.entries(v.asked||{})) if(typeof value==='string') asked[key]=value;
+      return {x:v.x,y:v.y,real:!!v.real,tells:Array.isArray(v.tells)?v.tells.filter(t=>typeof t==='string'):[],gone:!!v.gone,asked,name:typeof v.name==='string'?v.name:''};
+    }),
+    ...(['real','fake','alone'].includes(L.chose)?{chose:L.chose}:{})
+  };
+}
+function validCheckpointItems(value,ci,expected){
+  if(!Array.isArray(value)||value.length!==expected) return null;
+  const C=CHAPTERS[ci];
+  if(!value.every(i=>i&&Number.isInteger(i.x)&&Number.isInteger(i.y)&&i.x>=0&&i.x<C.w&&i.y>=0&&i.y<C.h&&typeof i.got==='boolean')) return null;
+  return value.map(({x,y,got})=>({x,y,got}));
+}
+function validCheckpointVy(value,ci){
+  if(!Array.isArray(value)) return null;
+  const C=CHAPTERS[ci];
+  if(!value.every(v=>v&&Number.isFinite(v.x)&&Number.isFinite(v.y)&&v.x>=0&&v.x<C.w*T&&v.y>=0&&v.y<C.h*T&&typeof v.real==='boolean'&&Array.isArray(v.tells)&&v.tells.every(t=>typeof t==='string')&&v.asked&&typeof v.asked==='object'&&!Array.isArray(v.asked))) return null;
+  return value.map(v=>{
+    const asked={};
+    for(const [key,response] of Object.entries(v.asked)) if(typeof response==='string') asked[key]=response;
+    return {x:v.x,y:v.y,real:v.real,tells:v.tells.slice(),gone:!!v.gone,asked,name:typeof v.name==='string'?v.name:''};
+  });
+}
+function applyCheckpoint(data){
+  if(!data||typeof data!=='object'||Array.isArray(data)||!Number.isInteger(data.chapter)||data.chapter<0||data.chapter>=CHAPTERS.length) throw new Error('Invalid checkpoint chapter');
+  const ci=data.chapter, C=CHAPTERS[ci], source=data.player&&typeof data.player==='object'&&!Array.isArray(data.player)?data.player:{};
+  const cp={};
+  const items=validCheckpointItems(data.items,ci,C.need), batteries=validCheckpointItems(data.batteries,ci,C.batteries), rocks=validCheckpointItems(data.rocks,ci,C.stones), sideItems=validCheckpointItems(data.sideItems,ci,C.sideQuest?C.sideQuest.need:0);
+  if(items) cp.items=items;
+  if(batteries) cp.bats=batteries;
+  if(rocks) cp.rocks=rocks;
+  if(sideItems) cp.sideItems=sideItems;
+  if(data.sideCharacter&&Number.isInteger(data.sideCharacter.x)&&Number.isInteger(data.sideCharacter.y)&&data.sideCharacter.x>=0&&data.sideCharacter.x<C.w&&data.sideCharacter.y>=0&&data.sideCharacter.y<C.h) cp.sideCharacter={x:data.sideCharacter.x,y:data.sideCharacter.y,gone:data.sideCharacter.gone===true};
+  if(data.sideQuest&&typeof data.sideQuest==='object') cp.sideQuest={accepted:data.sideQuest.accepted===true,turnedIn:data.sideQuest.turnedIn===true};
+  cp.time=Number.isFinite(data.time)&&data.time>=0?data.time:0;
+  cp.stonesHeld=Number.isFinite(source.stones)?clamp(Math.round(source.stones),0,5):1;
+  cp.vyDone=data.vyDone===true;
+  if(['real','fake','alone'].includes(data.chose)) cp.chose=data.chose;
+  const map=makeMap(ci), x=source.x, y=source.y;
+  if(Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&y>=0&&x<C.w*T&&y<C.h*T&&!SOLID.has(map.g[Math.floor(y/T)][Math.floor(x/T)])) cp.at={x,y};
+  stopTitleIdleEvent();
+  clearKeys();
+  newLevel(ci,cp);
+  const p=L.p;
+  if(!cp.at){ p.x=L.map.start.x*T+8; p.y=L.map.start.y*T+8; spawnMonster(true); }
+  if(Number.isFinite(source.angle)) p.ang=clamp(source.angle,-Math.PI,Math.PI);
+  if(Number.isFinite(source.battery)) p.battery=clamp(source.battery,0,100);
+  if(Number.isFinite(source.stamina)) p.stamina=clamp(source.stamina,0,100);
+  if(Number.isFinite(source.breath)) p.breath=clamp(source.breath,0,100);
+  if(Number.isFinite(source.stones)) p.stones=clamp(Math.round(source.stones),0,5);
+  if(typeof source.light==='boolean') p.light=source.light&&p.battery>0;
+  if(typeof source.tired==='boolean') p.tired=source.tired;
+  p.hidden=null; p.holding=false; p.gasp=0; p.stepT=0; p.moving=false; p.vx=0; p.vy=0;
+  if(typeof data.escape==='boolean') L.escape=data.escape;
+  if(L.escape&&!Number.isFinite(L.pingT)) L.pingT=1.5;
+  L.vyDone=data.vyDone===true;
+  const vy=validCheckpointVy(data.vy,ci);
+  if(vy) L.vy=vy;
+  else if(!C.finale&&C.vy&&!L.vyDone&&L.got>=Math.min(C.vy,C.need-1)&&!L.vySpawned) spawnVy();
+  L.vySpawned=typeof data.vySpawned==='boolean'?data.vySpawned:L.vy.length>0||L.vyDone;
+  if(L.vy.length) L.vySpawned=true;
+  L.grace=2;
+  L.restoreFade=1.2;
+  L.noises=[]; L.thrown=null; L.ev=null; L.caption=null; L.msg=null; L.decoyEyes=null;
+  checkpoint();
+  checkpointAutoElapsed=0; checkpointAutoPoll=0;
+  resume();
+  GameAudio.setThreat(0);
+}
+function checkpointIsSafe(){
+  if(!L||mode!=='play'||!L.p||!L.m||L.dead||L.transition||scareT>0) return false;
+  if(L.p.hidden||L.ev||L.m.state==='chase'||dist(L.m,L.p)<190) return false;
+  return true;
 }
 function farTile(from,minPx){
   const pool=L.map.open.filter(o=>Math.hypot(o.x*T+8-from.x,o.y*T+8-from.y)>=minPx);
@@ -151,8 +247,8 @@ function updatePlayer(dt){
   if(dt>0){ p.vx=(p.x-startX)/dt; p.vy=(p.y-startY)/dt; }
   if(mouse.t>0){ mouse.t-=dt; const cam=camera(); p.ang=Math.atan2(mouse.y+cam.y-p.y,mouse.x+cam.x-p.x); }
   // tự nhặt pin và đá
-  for(const b of L.bats) if(!b.got&&Math.hypot(b.x*T+8-p.x,b.y*T+8-p.y)<11){ b.got=true; p.battery=Math.min(100,p.battery+45); GameAudio.rustle(); say('+ Battery (flashlight recharged)'); }
-  for(const s of L.rocks) if(!s.got&&p.stones<5&&Math.hypot(s.x*T+8-p.x,s.y*T+8-p.y)<11){ s.got=true; p.stones++; GameAudio.rustle(); say('+ Rock (Q to throw)'); }
+  for(const b of L.bats) if(!b.got&&Math.hypot(b.x*T+8-p.x,b.y*T+8-p.y)<11){ b.got=true; p.battery=Math.min(100,p.battery+45); GameAudio.rustle(); say('+ Battery (flashlight recharged)'); saveCheckpoint('item',{force:true}); }
+  for(const s of L.rocks) if(!s.got&&p.stones<5&&Math.hypot(s.x*T+8-p.x,s.y*T+8-p.y)<11){ s.got=true; p.stones++; GameAudio.rustle(); say('+ Rock (Q to throw)'); saveCheckpoint('item',{force:true}); }
   // tới lối thoát
   if(L.escape&&Math.hypot(L.map.exit.x*T+8-p.x,L.map.exit.y*T+8-p.y)<14) winChapter();
 }
@@ -196,6 +292,7 @@ function doInteract(){
       checkpoint();
     }
     if(!L.vySpawned&&!L.vyDone&&L.C.vy&&!L.C.finale&&L.got>=Math.min(L.C.vy,L.C.need-1)) spawnVy();
+    saveCheckpoint('item',{force:true});
   } else if(a.type==='sideItem'){
     a.it.got=true; GameAudio.rustle(); shake=.12;
     const got=L.sideItems.filter(i=>i.got).length, quest=L.C.sideQuest;
@@ -206,7 +303,7 @@ function doInteract(){
       setTimeout(()=>{ if(L===level&&mode==='play'&&!L.ev) triggerEvent('figure'); },900);
       GameAudio.creak(0,.12);
     }
-    checkpoint();
+    checkpoint(); saveCheckpoint('item',{force:true});
   } else if(a.type==='sideCharacter'){
     const quest=L.C.sideQuest, got=L.sideItems.filter(i=>i.got).length;
     if(!L.sideQuest.accepted){
@@ -215,14 +312,14 @@ function doInteract(){
       caption(`SIDE QUEST: ${quest.title}`,3.5);
       const level=L;
       setTimeout(()=>{ if(L===level&&mode==='play'&&!L.ev) triggerEvent('figure'); },2200);
-      checkpoint();
+      checkpoint(); saveCheckpoint('zone',{force:true});
     }else if(got>=quest.need){
       L.sideQuest.turnedIn=true; L.sideCharacter.gone=true;
       const reward=[];
       if(quest.reward.battery){ p.battery=Math.min(100,p.battery+quest.reward.battery); reward.push(`+${quest.reward.battery}% flashlight`); }
       if(quest.reward.stones){ const gained=Math.min(quest.reward.stones,5-p.stones); p.stones+=gained; if(gained) reward.push(`+${gained} rocks`); }
       say(`${quest.giver}: “Thank you. Take this.”${reward.length?` ${reward.join(', ')}.`:''} Side quest complete.`,5);
-      GameAudio.rustle(); checkpoint();
+      GameAudio.rustle(); checkpoint(); saveCheckpoint('zone',{force:true});
     }else{
       say(`${quest.giver}: Bring back ${quest.need} ${quest.item}. (${got}/${quest.need})`,4);
     }
@@ -235,6 +332,7 @@ function completeCollection(restoring){
 }
 function startEscape(){
   L.escape=true; L.grace=0; say(`${L.C.exit.toUpperCase()}! It knows you’re trying to escape.`,6); shake=.6; L.pingT=1.5;
+  saveCheckpoint('zone',{force:true});
 }
 function throwStone(){
   if(mode!=='play') return; const p=L.p;
@@ -414,6 +512,7 @@ function vyTransform(v,msg){
 /* ---------- vòng cập nhật ---------- */
 function update(dt){
   L.time+=dt;
+  if(L.restoreFade>0) L.restoreFade=Math.max(0,L.restoreFade-dt);
   updatePlayer(dt); if(mode!=='play') return;
   updateMonster(dt); if(mode!=='play') return;
   updateLure(dt);
@@ -431,4 +530,6 @@ function update(dt){
   // đôi mắt ảo ở rìa bóng tối, dày hơn ở chương sau
   L.eyeT-=dt; if(L.eyeT<=0){ L.eyeT=rnd(11,24)-L.ci*1.5; const a=p.ang+rnd(1.2,2.4)*(Math.random()<.5?-1:1), r=rnd(62,100); const q={x:p.x+Math.cos(a)*r,y:p.y+Math.sin(a)*r}; if(los(p,q)&&!solidPx(q.x,q.y)) L.decoyEyes={...q,t:1.4}; }
   if(L.decoyEyes){ L.decoyEyes.t-=dt; const q=L.decoyEyes; if(q.t<=0||(p.light&&Math.abs(angDiff(Math.atan2(q.y-p.y,q.x-p.x),p.ang))<.45)) L.decoyEyes=null; }
+  checkpointAutoElapsed+=dt; checkpointAutoPoll+=dt;
+  if(checkpointAutoPoll>=1){ checkpointAutoPoll-=1; if(checkpointAutoElapsed>=25) saveCheckpoint('auto'); }
 }

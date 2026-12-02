@@ -15,7 +15,7 @@ trap 'rm -f "$tmp_file"' EXIT
   printf '<!doctype html>\n<html lang="en">\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
   cat src/shell.html
   echo '<script>'
-  cat src/data.js src/audio.js
+  cat src/data.js src/save.js src/audio.js
   printf "const GOATMAN_AUDIO_SOURCE='data:audio/mpeg;base64,"
   base64 "$audio_file" | tr -d '\r\n'
   printf "';\nconst OLD_BRIDGE_SCENE_SOURCE='data:image/png;base64,"

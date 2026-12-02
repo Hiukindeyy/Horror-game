@@ -215,8 +215,13 @@ function showTitle(){
   stopTitleIdleEvent();
   mode='title'; L=null; GameAudio.setThreat(0); document.body.classList.remove('playing'); document.body.classList.add('title-screen');
   const b=[];
-  if(progress.unlocked>0) b.push({label:`Continue: Chapter ${Math.min(progress.unlocked,4)+1}`,fn:()=>beginChapter(Math.min(progress.unlocked,4))});
-  b.push({id:'startGameButton',label:progress.unlocked?'New game':'Start game',fn:()=>beginChapter(0)});
+  if(SaveSystem.has()){
+    const info=SaveSystem.info();
+    if(info&&Number.isInteger(info.chapter)&&info.chapter>=0&&info.chapter<CHAPTERS.length) b.push({label:`Continue · Chapter ${info.chapter+1} - ${SaveSystem.formatAge(info.ageMs)}`,fn:continueCheckpoint});
+    else SaveSystem.clear();
+  }
+  if(progress.unlocked>0) b.push({label:`Start Chapter ${Math.min(progress.unlocked,4)+1}`,fn:()=>beginChapter(Math.min(progress.unlocked,4),true)});
+  b.push({id:'startGameButton',label:progress.unlocked?'New game':'Start game',fn:()=>beginChapter(0,true)});
   b.push({label:'Chapters',fn:chapterSelect});
   b.push({label:'How to play',fn:()=>howTo(showTitle)});
   b.push({label:'Settings',fn:()=>settings(showTitle)});
@@ -248,8 +253,12 @@ function showTitle(){
   titleArtTimer=setInterval(paint,180);
   scheduleTitleIdleEvent();
 }
+function continueCheckpoint(){
+  stopTitleIdleEvent();
+  if(!SaveSystem.resume()) showTitle();
+}
 function chapterSelect(){
-  const b=CHAPTERS.map((c,i)=>({label:i<=progress.unlocked?`${i+1}. ${c.name}  ·  ${'☠'.repeat(i+1)}`:`${i+1}. ??? (beat chapter ${i} to unlock)`,disabled:i>progress.unlocked,fn:()=>beginChapter(i)}));
+  const b=CHAPTERS.map((c,i)=>({label:i<=progress.unlocked?`${i+1}. ${c.name}  ·  ${'☠'.repeat(i+1)}`:`${i+1}. ??? (beat chapter ${i} to unlock)`,disabled:i>progress.unlocked,fn:()=>beginChapter(i,true)}));
   b.push({label:'Back',back:true,fn:showTitle});
   panel({title:'Chapters',buttons:b});
 }
@@ -288,11 +297,13 @@ function settings(back){
     {label:'Back',back:true,fn:back}]});
 }
 function applyFx(){ document.body.classList.toggle('crt',progress.fx!==false); }
-function beginChapter(i){
+function beginChapter(i,confirmCheckpoint=false){
+  if(confirmCheckpoint&&SaveSystem.has()&&!window.confirm('Starting a new chapter will erase your current checkpoint. Continue?')) return;
+  SaveSystem.clear();
   initGameAudio(); stopGoatmanVoice(); GameAudio.setReducedScares(!!progress.soft);
   Promise.resolve(GameAudio.resume()).then(()=>GameAudio.swell(3));
   const C=CHAPTERS[i];
-  const go=()=>{ newLevel(i); checkpoint(); resume(); say(`Find ${C.need} ${C.items}. Follow the yellow arrow.`,5); };
+  const go=()=>{ newLevel(i); checkpoint(); resume(); say(`Find ${C.need} ${C.items}. Follow the yellow arrow.`,5); saveCheckpoint('chapter-start',{force:true}); };
   story(C.intro,`CHAPTER ${i+1} / 5  ·  Difficulty ${'☠'.repeat(i+1)}`,C.name,()=>{ mode='panel'; panel({sub:`CHAPTER ${i+1}`,title:'Before you go',list:[...C.teach,`Goal: collect ${C.need} ${C.items}, then ${C.exit[0].toLowerCase()+C.exit.slice(1)}.`],buttons:[{label:'Enter the woods',fn:go}]}); },0,i);
 }
 function pause(){
@@ -321,11 +332,11 @@ function talkVy(v,said,lit=false){
 function trustVy(v){
   if(L.C.finale){
     L.vyDone=true; L.vy.forEach(o=>o.gone=true);
-    if(v.real){ L.follower={x:L.p.x,y:L.p.y,trail:[]}; L.chose='real'; resume(); startEscape(); checkpoint(); say('She grabs your hand. "Run!"',4); }
-    else { L.follower={x:L.p.x,y:L.p.y,trail:[]}; L.chose='fake'; resume(); startEscape(); checkpoint(); say('She smiles and follows close behind you.',4); }
+    if(v.real){ L.follower={x:L.p.x,y:L.p.y,trail:[]}; L.chose='real'; resume(); startEscape(); checkpoint(); saveCheckpoint('zone',{force:true}); say('She grabs your hand. "Run!"',4); }
+    else { L.follower={x:L.p.x,y:L.p.y,trail:[]}; L.chose='fake'; resume(); startEscape(); checkpoint(); saveCheckpoint('zone',{force:true}); say('She smiles and follows close behind you.',4); }
     return;
   }
-  if(v.real){ v.gone=true; L.vyDone=true; L.p.battery=100; L.p.stones=Math.min(5,L.p.stones+3); resume(); say('It’s really Vy! "Take this battery and these rocks. I’ll lead it away. Meet me up ahead!"',6); const q=farTile(L.p,250); L.m.x=q.x*T+8; L.m.y=q.y*T+8; L.m.state='roam'; L.m.path=[]; L.grace=9; checkpoint(); GameAudio.rustle(); }
+  if(v.real){ v.gone=true; L.vyDone=true; L.p.battery=100; L.p.stones=Math.min(5,L.p.stones+3); resume(); say('It’s really Vy! "Take this battery and these rocks. I’ll lead it away. Meet me up ahead!"',6); const q=farTile(L.p,250); L.m.x=q.x*T+8; L.m.y=q.y*T+8; L.m.state='roam'; L.m.path=[]; L.grace=9; checkpoint(); saveCheckpoint('zone',{force:true}); GameAudio.rustle(); }
   else { L.vyDone=true; v.gone=true; resume(); caught('That was not Vy.'); }
 }
 function rejectVy(v){
@@ -333,11 +344,11 @@ function rejectVy(v){
     resume();
     if(v.real){ v.gone=true; say('She starts crying and runs into the dark...',4); }
     else vyTransform(v,'Her face splits open. IT’S THE GOATMAN! RUN!');
-    if(!L.vy.some(o=>!o.gone)){ L.vyDone=true; L.chose='alone'; startEscape(); checkpoint(); }
+    if(!L.vy.some(o=>!o.gone)){ L.vyDone=true; L.chose='alone'; startEscape(); checkpoint(); saveCheckpoint('zone',{force:true}); }
     return;
   }
   L.vyDone=true; resume();
-  if(v.real){ v.gone=true; say('"You don’t recognize me?" She turns away, hurt. That was the real Vy.',5); checkpoint(); }
+  if(v.real){ v.gone=true; say('"You don’t recognize me?" She turns away, hurt. That was the real Vy.',5); checkpoint(); saveCheckpoint('zone',{force:true}); }
   else { vyTransform(v,'Her face splits open. IT’S THE GOATMAN! RUN!'); L.p.stones=Math.min(5,L.p.stones+1); }
 }
 
@@ -347,13 +358,15 @@ function caught(reason){
 }
 function deathScreen(){
   mode='panel'; const ci=L.ci, cp=L.cp;
+  const hasSaved=SaveSystem.has();
   panel({title:'It got you',cls:'dead',lines:[scareReason],buttons:[
-    {label:`Retry from checkpoint (${cp?cp.items.filter(i=>i.got).length:0}/${CHAPTERS[ci].need} items)`,fn:()=>{ newLevel(ci,cp); L.cp=cp; if(cp&&cp.at) relocate(); if(!L.C.finale&&L.C.vy&&!L.vyDone&&L.got>=L.C.vy) spawnVy(); resume(); }},
+    {label:hasSaved?'Retry from saved checkpoint':`Retry from checkpoint (${cp?cp.items.filter(i=>i.got).length:0}/${CHAPTERS[ci].need} items)`,fn:()=>{ if(SaveSystem.has()){ if(!SaveSystem.resume()) showTitle(); return; } newLevel(ci,cp); L.cp=cp; if(cp&&cp.at) relocate(); if(!L.C.finale&&L.C.vy&&!L.vyDone&&L.got>=L.C.vy) spawnVy(); resume(); }},
     {label:'Restart chapter',fn:()=>beginChapter(ci)},{label:'Main menu',fn:showTitle}]});
 }
 function relocate(){ const m=L.m; if(dist(m,L.p)<230){ const q=farTile(L.p,260); m.x=q.x*T+8; m.y=q.y*T+8; } L.grace=Math.max(L.grace,7); }
 function winChapter(){
   if(mode!=='play') return; mode='panel'; document.body.classList.remove('playing'); GameAudio.setThreat(0);
+  SaveSystem.clear();
   const i=L.ci, C=L.C, mins=`${Math.floor(L.time/60)}m ${Math.floor(L.time%60)}s`;
   if(C.finale) return ending(L.chose||'alone',mins);
   progress.unlocked=Math.max(progress.unlocked,i+1); persist();
@@ -399,10 +412,11 @@ function frame(now){
   const dt=Math.min(.05,(now-last)/1000); last=now; clock+=dt;
   updateGoatmanVoice();
   if(shake>0) shake-=dt; if(flash>0) flash-=dt*1.5;
-  if(mode==='play'){ update(dt); if(mode==='play'){ drawWorld(); retro(L.ci,glitchLevel()); drawRetroOverlay(); updateHUD(); } }
+  if(mode==='play'){ update(dt); if(mode==='play'){ drawWorld(); retro(L.ci,glitchLevel()); drawRetroOverlay(); if(L.restoreFade>0){ ctx.fillStyle=`rgba(0,0,0,${clamp(L.restoreFade/1.2,0,1)})`; ctx.fillRect(0,0,VW,VH); } updateHUD(); } }
   else if(mode==='scare'){ scareT-=dt; drawScare(1.8-scareT); if(scareT<=0) deathScreen(); }
   else if(!L){ drawTitle(); retro(0,(clock%9)<.5?.45:.04); }
   else if(portrait) drawPortrait(portrait.canvas,portrait.v,portrait.lit);
   requestAnimationFrame(frame);
 }
+SaveSystem.configure({capture:captureCheckpoint,apply:applyCheckpoint,isSafe:checkpointIsSafe});
 applyFx(); showTitle(); requestAnimationFrame(frame);

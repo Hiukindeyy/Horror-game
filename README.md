@@ -23,8 +23,8 @@ CONTROLS
   SPACE : hold breath           J : journal             ESC : pause
   M : mute                      Mouse : aim the flashlight
 
-Unlocked chapters are saved in your browser. Mid-chapter checkpoints are
-lost if you reload. Offline, fonts will look a little different.
+Unlocked chapters and mid-chapter checkpoints are saved in your browser.
+Offline, fonts will look a little different.
 
 EDITING: change the files in `src/` and run `bash build.sh` to rebuild.
 Difficulty settings are in the CHAPTERS table at the top of src/data.js.
