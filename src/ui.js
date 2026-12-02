@@ -15,6 +15,7 @@ function stopTitleIdleEvent(){
   clearTimeout(titleScareTimer); titleScareTimer=0;
   clearInterval(titleFaceTimer); titleFaceTimer=0;
   clearInterval(titleArtTimer); titleArtTimer=0;
+  Snd.stopScream();
   titleScareActive=false;
   const scene=$('#idleScare');
   if(scene){ scene.hidden=true; scene.classList.remove('soft'); }

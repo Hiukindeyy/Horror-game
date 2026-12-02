@@ -1,6 +1,6 @@
 /* ====== ÂM THANH: tổng hợp trực tiếp, không cần file ====== */
 const Snd=(()=>{
-  let ac,out,noiseBuf,wind,windG,drone,droneG,muted=false;
+  let ac,out,noiseBuf,wind,windG,drone,droneG,muted=false,screamAudio=null,screamAudioFailed=false,pendingScreamFallback=null;
   function init(){
     if(ac){ if(ac.state==='suspended') ac.resume().catch(e=>console.error('Audio resume failed:',e)); return true; }
     try{
@@ -28,9 +28,33 @@ const Snd=(()=>{
     s.buffer=noiseBuf; f.type=type; f.frequency.value=freq; f.Q.value=q; g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
     s.connect(f); f.connect(g); g.connect(chain(pan)); s.start(t,Math.random()); s.stop(t+dur+.02);
   }
+  function synthesizedScream(soft){
+    if(!ac){ console.warn('Goatman scream skipped: audio needs a user gesture to start.'); return; }
+    if(ac.state==='suspended') ac.resume().catch(e=>console.error('Audio resume failed:',e));
+    const v=soft?.11:.28;
+    tone(610,1.05,{type:'sawtooth',vol:v,to:175,vib:8});
+    tone(870,.82,{type:'triangle',vol:v*.62,to:260,vib:11,at:.08});
+    tone(390,.78,{type:'square',vol:v*.4,to:125,vib:15,at:.12});
+    tone(520,.78,{type:'sawtooth',vol:v*.88,to:145,vib:10,at:.82});
+    tone(760,.58,{type:'triangle',vol:v*.52,to:210,vib:14,at:.9});
+    noise(1.35,{vol:v*.3,freq:1250,type:'bandpass',q:.65});
+    noise(.9,{vol:v*.16,freq:420,type:'lowpass',q:.8,at:.4});
+  }
+  function fallbackScream(request,error){
+    if(error&&!screamAudioFailed) console.error('Goatman voice playback failed; using synthesized scream.',error);
+    screamAudioFailed=true;
+    if(!request||pendingScreamFallback!==request) return;
+    pendingScreamFallback=null;
+    if(!muted) synthesizedScream(request.soft);
+  }
+  function stopScream(){
+    pendingScreamFallback=null;
+    if(screamAudio){ screamAudio.pause(); screamAudio.currentTime=0; }
+  }
   return {
     init,
-    toggle(){ muted=!muted; if(out) out.gain.value=muted?0:.7; if(muted&&window.speechSynthesis) speechSynthesis.cancel(); return muted; },
+    toggle(){ muted=!muted; if(out) out.gain.value=muted?0:.7; if(muted){ stopScream(); if(window.speechSynthesis) speechSynthesis.cancel(); } return muted; },
+    stopScream,
     ambience(w,d){ if(!ac) return; windG.gain.setTargetAtTime(w,ac.currentTime,.6); droneG.gain.setTargetAtTime(d,ac.currentTime,.35); },
     step(v){ noise(.07,{vol:v,freq:500+Math.random()*300}); },
     hoof(v,pan){ noise(.05,{vol:v,freq:1100,q:6,pan}); tone(110,.09,{vol:v,to:60,pan}); },
@@ -45,16 +69,29 @@ const Snd=(()=>{
     static(d,v){ noise(d,{vol:v,freq:2300,q:.4}); for(let i=0;i<d*14;i++) noise(.025,{vol:v*1.2,freq:900+Math.random()*3200,q:5,at:Math.random()*d}); },
     reverse(v){ for(const f of [98,103.5,146]) tone(f,1.5,{type:'square',vol:v*.35,to:f*2.4,vib:5}); },
     scream(soft){
-      if(!ac){ console.warn('Goatman scream skipped: audio needs a user gesture to start.'); return; }
-      if(ac.state==='suspended') ac.resume().catch(e=>console.error('Audio resume failed:',e));
-      const v=soft?.11:.28;
-      tone(610,1.05,{type:'sawtooth',vol:v,to:175,vib:8});
-      tone(870,.82,{type:'triangle',vol:v*.62,to:260,vib:11,at:.08});
-      tone(390,.78,{type:'square',vol:v*.4,to:125,vib:15,at:.12});
-      tone(520,.78,{type:'sawtooth',vol:v*.88,to:145,vib:10,at:.82});
-      tone(760,.58,{type:'triangle',vol:v*.52,to:210,vib:14,at:.9});
-      noise(1.35,{vol:v*.3,freq:1250,type:'bandpass',q:.65});
-      noise(.9,{vol:v*.16,freq:420,type:'lowpass',q:.8,at:.4});
+      if(muted) return;
+      if(screamAudioFailed){ synthesizedScream(soft); return; }
+      const request={soft:!!soft};
+      pendingScreamFallback=request;
+      try{
+        if(!screamAudio){
+          const a=new Audio('goatman-voice.wav');
+          screamAudio=a;
+          a.addEventListener('error',()=>{
+            const request=pendingScreamFallback;
+            fallbackScream(request,a.error);
+          });
+          a.preload='auto';
+        }
+        screamAudio.volume=soft?.4:1;
+        screamAudio.currentTime=0;
+        const playback=screamAudio.play();
+        if(playback&&typeof playback.then==='function'){
+          playback.then(()=>{
+            if(pendingScreamFallback===request) pendingScreamFallback=null;
+          },error=>fallbackScream(request,error));
+        }
+      }catch(error){ fallbackScream(request,error); }
     },
     lullaby(v){ [523,622,523,466,415,466,523,392].forEach((f,i)=>tone(f*(1+(Math.random()-.5)*.035),.62,{type:'square',vol:v,at:i*.52+(i>5?.25:0),vib:4+Math.random()*3,pan:Math.sin(i)})); },
     key(){ tone(180+Math.random()*60,.025,{type:'square',vol:.035}); },

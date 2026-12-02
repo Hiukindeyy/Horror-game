@@ -178,7 +178,37 @@ function paintTitle(VW,VH){
   for(let layer=0;layer<3;layer++){ const col=['#101a22','#0a1117','#04070a'][layer]; for(let i=0;i<22;i++){ const x=((i*41+layer*17)%(VW+40))-20, h=50+((i*53+layer*29)%46)+layer*8, base=150+layer*34; ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(x,base-h); ctx.lineTo(x+17,base); ctx.lineTo(x-17,base); ctx.fill(); ctx.fillRect(x-17,base-1,34,60); }
     if(layer===1){ const k=(clock%9); if(k<3.2){ ctx.globalAlpha=Math.min(1,Math.sin(k/3.2*3.14)*1.6); R(ctx,'#ffd23f',72,150,2,2); R(ctx,'#ffd23f',78,150,2,2); ctx.globalAlpha=1; } } }
 }
+let oldBridgeSceneImage;
+const pendingOldBridgeCanvases=new Set();
 function drawStoryScene(canvas,chapter){
+  if(chapter===0){
+    canvas.width=320; canvas.height=180;
+    const ctx=canvas.getContext('2d');
+    ctx.imageSmoothingEnabled=false;
+    let loadImage=false;
+    if(!oldBridgeSceneImage){
+      oldBridgeSceneImage=new Image();
+      oldBridgeSceneImage.onload=()=>{
+        for(const pendingCanvas of pendingOldBridgeCanvases){
+          if(pendingCanvas.width!==320||pendingCanvas.height!==180) continue;
+          const pendingCtx=pendingCanvas.getContext('2d');
+          pendingCtx.imageSmoothingEnabled=false;
+          pendingCtx.drawImage(oldBridgeSceneImage,0,0,320,180);
+        }
+        pendingOldBridgeCanvases.clear();
+      };
+      oldBridgeSceneImage.onerror=()=>{ console.error('Failed to load Chapter 1 story scene:',oldBridgeSceneImage.src); pendingOldBridgeCanvases.clear(); };
+      loadImage=true;
+    }
+    if(oldBridgeSceneImage.complete&&oldBridgeSceneImage.naturalWidth>0){
+      ctx.drawImage(oldBridgeSceneImage,0,0,320,180);
+    }else{
+      ctx.fillStyle='#060709'; ctx.fillRect(0,0,320,180);
+      pendingOldBridgeCanvases.add(canvas);
+      if(loadImage) oldBridgeSceneImage.src='old-bridge-320x180.png';
+    }
+    return;
+  }
   canvas.width=288; canvas.height=160;
   const g=canvas.getContext('2d'), r=rng((CHAPTERS[chapter]?CHAPTERS[chapter].seed:11)+701);
   g.imageSmoothingEnabled=false;
@@ -195,20 +225,7 @@ function drawStoryScene(canvas,chapter){
   }
   R(g,'#171716',0,87,288,73);
 
-  if(chapter===0){
-    R(g,'#101d27',0,99,288,61);
-    for(let y=103;y<158;y+=8) for(let x=(y%3)*7;x<288;x+=31) R(g,'#314049',x,y,13+(x%4),1);
-    g.fillStyle='#33271e'; g.beginPath(); g.moveTo(111,83); g.lineTo(177,83); g.lineTo(260,160); g.lineTo(28,160); g.closePath(); g.fill();
-    for(let y=91;y<157;y+=7){ const t=(y-83)/77, half=33+t*83; R(g,'#594333',144-half,y,half*2,2); R(g,'#171514',144-half,y+2,half*2,1); }
-    R(g,'#8e2924',28,153,232,4); R(g,'#d14537',38,153,212,1);
-    R(g,'#604831',104,86,4,36); R(g,'#604831',180,86,4,36);
-    R(g,'#84664a',101,87,10,2); R(g,'#84664a',177,87,10,2);
-    R(g,'#06080b',133,71,22,18); R(g,'#16191b',137,67,14,9);
-    R(g,'#bb2427',137,75,3,2); R(g,'#bb2427',148,75,3,2);
-    R(g,'#090a0d',103,124,82,21); R(g,'#202124',110,117,67,13);
-    R(g,'#111215',116,114,52,9); R(g,'#9b251e',107,131,8,3); R(g,'#9b251e',174,131,8,3);
-    R(g,'#6b6660',116,140,12,3); R(g,'#6b6660',161,140,12,3);
-  }else if(chapter===1){
+  if(chapter===1){
     g.fillStyle='#181b15'; g.beginPath(); g.moveTo(112,82); g.lineTo(176,82); g.lineTo(270,160); g.lineTo(18,160); g.closePath(); g.fill();
     for(let y=93;y<158;y+=12){ const half=31+(y-82)*1.1; R(g,'#32342a',144-half,y,half*2,1); }
     R(g,'#5c4531',42,39,34,39); R(g,'#987850',47,43,23,17); R(g,'#18120e',57,52,9,13);
