@@ -44,85 +44,269 @@ function drawMiniMap(){
   for(let y=2;y<c.height;y+=4) R(g,'rgba(0,0,0,.12)',1,y,c.width-2,1);
 }
 
-function drawGoat(g,x,y,ang,moving,s=1){
-  const flip=Math.cos(ang)<0?-1:1, f=moving?Math.sin(clock*13):0, f2=moving?Math.cos(clock*13):0;
-  const jo=(moving?1:0)+(Math.sin(clock*9)>.55?1:0), tw=(Math.floor(clock*6)%13===0)?1:0, lean=moving?2:1;
-  const fur='#2b211d', fur2='#3f3129', fur3='#1a1311', dk='#0d0908', hl='#5c4a3b';
-  const bone='#d2c7ae', bone2='#8f8470', bl='#8e1218', bl2='#c9262a';
-  g.save(); g.translate(Math.round(x),Math.round(y)); g.scale(flip*s,s);
-  // chân dê gập ngược, gầy, bẩn
-  for(const [bx,ph] of [[-4,f],[3,-f]]){
-    R(g,dk,bx-1,-19,5,9); R(g,fur,bx,-18,3,8);
-    R(g,fur2,bx-1+(ph>0?1:0),-11,3,4);
-    R(g,dk,bx-1+ph*2,-8,3,7); R(g,fur3,bx+ph*2,-7,1,5);
-    R(g,dk,bx-2+ph*2,-1,4,3); R(g,bone2,bx-2+ph*2,1,1,1);
+/* GOATMAN — Baphomet: đầu dê trên một cơ thể người.
+   Ba điểm nhấn: sừng gãy, bàn tay người, mắt.
+   lit: đang nằm trong đèn pin -> đồng tử co thành thanh ngang (mắt dê thật).
+   chasing: nó thôi giả vờ -> đồng tử giãn tròn trở lại, viền đỏ.
+   alert: 0..1 mức nó đã để ý bạn. Từ 0,55 trở lên nó vươn hai tay ra trước
+   và hàm đớp liên tục theo nhịp 7 lần/giây.
+   3 tông: fur3 = viền tối, fur = thân, fur2 = mặt phẳng bắt sáng (tay, vai). */
+function drawGoat(g,x,y,ang,moving,lit,chasing,alert=0,s=1){
+  const flip=Math.cos(ang)<0?-1:1;
+  // giật khung: chân chỉ đổi thế 5 lần/giây thay vì trượt mượt
+  const st=moving?((Math.floor(clock*5)&1)?1:-1):0;
+  const reach=alert>.55;                          // đã nhận ra -> chìa tay ra
+  const chomp=reach&&(Math.floor(clock*7)&1);     // hàm đớp
+  const fur='#33271f', fur2='#7d6549', fur3='#170f0c';
+  const bone='#d2c7ae', bone2='#8f8470', boneHi='#efe6cf';
+  const skin='#c9a68a', skin2='#a07f65';
+  const bl='#8e1218', am='#ffd23f';
+  g.save(); g.translate(Math.round(x),Math.round(y)+3); g.scale(flip*s,s);
+
+  /* ---- chân sau: digitigrade, gót nhô cao ---- */
+  R(g,fur,-7-st,-23,5,8);                     // đùi
+  R(g,fur3,-3-st,-23,1,8);
+  R(g,fur2,-8,-16,4,3);                       // cổ chân nhô ra sau
+  R(g,fur,-7,-14,3,10);                       // ống chân
+  R(g,fur3,-7,-5,3,2);                        // khoeo
+  R(g,bone2,-8,-3,4,3);                       // móng chẻ
+  R(g,'#0a0806',-7,-2,1,1);
+
+  /* ---- chân trước ---- */
+  R(g,fur,1+st,-23,5,8);
+  R(g,fur3,5+st,-23,1,8);
+  R(g,fur2,1,-16,4,3);
+  R(g,fur,2,-14,3,10);
+  R(g,fur3,2,-5,3,2);
+  R(g,bone2,1,-3,4,3);
+  R(g,'#0a0806',3,-2,1,1);
+
+  /* ---- thân: ngực rộng, eo thon, hông hẹp ---- */
+  R(g,fur,-6,-39,12,10);                      // ngực
+  R(g,fur,-4,-30,9,7);                        // eo
+  R(g,fur,-5,-24,10,3);                       // hông
+  R(g,fur2,-6,-39,2,8);                       // bờ ngực bắt sáng
+  R(g,fur3,5,-38,1,9);                        // sườn tối
+
+  if(reach){
+    /* ---- tay xa: vươn cao hơn, tông tối hơn để chìm sau tay gần ---- */
+    R(g,fur,5,-41,5,4);
+    R(g,fur,10,-40,5,4);
+    R(g,fur,14,-39,4,4);
+    R(g,bone2,18,-41,3,4);                    // bàn móng
+    R(g,boneHi,18,-41,3,1);
+    R(g,'#0a0806',19,-39,1,2);
+
+    /* ---- tay gần: vươn thấp, bàn tay người xoè ngón về phía trước ---- */
+    R(g,fur2,6,-37,5,4);
+    R(g,fur2,10,-36,5,4);
+    R(g,fur,14,-35,4,4);
+    R(g,skin,17,-36,4,4);                     // mu bàn tay
+    R(g,skin2,17,-33,4,1);
+    R(g,skin,21,-36,3,1); R(g,skin,21,-35,3,1); R(g,skin,21,-34,3,1);   // ba ngón duỗi tới
+    R(g,skin,20,-33,2,1);                                               // ngón út
+    R(g,skin,17,-32,2,2);                                               // ngón cái
+  } else {
+    /* ---- tay buông: bàn tay NGƯỜI bên trái, móng chẻ bên phải ---- */
+    R(g,fur2,-9,-38,3,15);
+    R(g,fur3,-9,-30,1,7);
+    R(g,skin,-10,-23,5,5);
+    R(g,skin2,-10,-19,5,1);
+    for(let i=0;i<4;i++) R(g,skin,-10+i,-18,1,4);
+    R(g,skin,-7,-17,1,3);
+
+    R(g,fur2,7,-39,3,20);
+    R(g,fur3,9,-32,1,12);
+    R(g,bone2,7,-19,5,4);
+    R(g,'#0a0806',8,-17,1,2); R(g,'#0a0806',10,-17,1,2);
   }
-  R(g,bl,-2,-3,2,1); R(g,bl,4,-2,1,1);                       // dấu chân dính máu
-  // thân gù, lưng nhô xương sống, sườn lòi ra
-  R(g,dk,-8-lean+tw,-34,15,17); R(g,fur,-7-lean+tw,-33,13,15);
-  R(g,fur2,-5-lean,-32,6,5); R(g,hl,-6-lean,-31,2,1); R(g,hl,-2-lean,-30,1,1);
-  for(let k=0;k<4;k++) R(g,bone2,-9-lean,-33+k*3,2,2);       // đốt sống
-  R(g,bl,-3-lean,-28,5,8); R(g,dk,-2-lean,-27,3,6);          // vết rách ngực
-  for(let k=0;k<3;k++){ R(g,bone,-3-lean,-27+k*2,4,1); }      // xương sườn
-  R(g,bl2,-1-lean,-25,1,2); R(g,bl,2-lean,-20,1,3+((clock*2)%1>.5?1:0));
-  R(g,fur3,-7,-19,13,3); R(g,fur,-6,-17,2,3); R(g,fur,0,-17,2,4); R(g,fur,3,-17,2,2); // lông tua rua
-  // tay dài quá mức, treo lủng lẳng
-  R(g,dk,5,-33,3,22+f2*2); R(g,fur,5,-33,2,21+f2*2); R(g,fur2,5,-27,2,2);
-  R(g,bone,5,-12+f2*2,1,5); R(g,bone,7,-12+f2*2,1,4); R(g,bl,5,-13+f2*2,3,2); R(g,bl2,6,-9+f2*2,1,2);
-  R(g,dk,-11-lean,-31,3,19-f2*2); R(g,fur,-10-lean,-31,2,18-f2*2); R(g,fur2,-10-lean,-24,2,2);
-  R(g,bone,-11-lean,-13-f2*2,1,4); R(g,bone,-9-lean,-13-f2*2,1,5); R(g,bl,-11-lean,-14-f2*2,3,2);
-  // cổ vặn
-  R(g,dk,-1,-37,7,5); R(g,fur,0,-36,5,4); R(g,bone2,-1,-35,1,2);
-  // đầu sọ dê: không đối xứng, nghiêng, hàm há
-  const hx=tw?1:0;
-  R(g,dk,-5+hx,-46,14,13); R(g,bone,-4+hx,-45,12,10); R(g,bone2,-4+hx,-39,12,3); R(g,'#f0e6cf',-2+hx,-45,5,2);
-  R(g,bone2,6+hx,-35,9,4); R(g,bone,6+hx,-37,8,3); R(g,dk,12+hx,-37,1,1);  // mõm dài
-  R(g,dk,-2+hx,-40,3,3); R(g,dk,4+hx,-41,3,3);                           // hốc mắt
-  R(g,'#ff382f',-1+hx,-39,2,2); R(g,'#ffe9c2',-1+hx,-39,1,1); R(g,'#ff382f',5+hx,-40,2,2);
-  R(g,bl,-2+hx,-37,1,3+jo); R(g,bl2,4+hx,-38,1,4+jo*2);                 // máu chảy từ mắt
-  R(g,bl,-4+hx,-44,3,5); R(g,'#3b0a0d',-3+hx,-43,2,3); R(g,bl2,-3+hx,-40,1,2); // da mặt bị lột
-  R(g,'#6e5f50',2+hx,-44,1,3);                                           // vết nứt
-  // hàm dưới tuột xuống, răng người
-  R(g,dk,7+hx,-34,8,3+jo); R(g,bl,8+hx,-33,6,1);
-  for(let k=0;k<4;k++){ R(g,bone,7+hx+k*2,-34,1,2); R(g,bone,8+hx+k*2,-32+jo,1,1); }
-  R(g,bone2,7+hx,-32+jo,8,1); R(g,bone2,9+hx,-31+jo,5,1);
-  R(g,bl2,10+hx,-30+jo,1,3+(((clock*3)%1)*6|0)); R(g,bl,12+hx,-30+jo,1,2);  // máu nhỏ giọt
-  // sừng: một cái cong đầy đủ, một cái gãy
-  R(g,bone2,-4+hx,-48,3,3); R(g,bone,-6+hx,-51,3,3); R(g,bone2,-9+hx,-53,3,2); R(g,bone,-11+hx,-52,2,2);
-  R(g,bone,4+hx,-48,3,3); R(g,bone2,5+hx,-50,2,2); R(g,bl2,4+hx,-48,4,1); R(g,bl,6+hx,-47,1,4);
-  // tai rủ
-  R(g,fur2,-8+hx,-41,4,2); R(g,fur,-11+hx,-40,4,2); R(g,'#6d3a38',-10+hx,-41,2,1);
+
+  /* ---- cổ: gầy, hơi chúi về trước ---- */
+  R(g,fur,-1,-44,5,6);
+  R(g,fur3,-1,-44,1,6);
+
+  /* ---- đầu: sọ dê, nhỏ hơn bờ vai ---- */
+  R(g,bone,-1,-53,9,8);
+  if(!chomp) R(g,bone2,-1,-46,9,3);           // hàm dưới (khi ngậm)
+  R(g,'#7d7466',-1,-53,9,1);                  // đỉnh sọ tối
+  R(g,bone,8,-49,5,4);                        // mõm dài
+  if(!chomp) R(g,bone2,8,-46,5,1);
+  R(g,'#0a0806',12,-48,1,1);                  // lỗ mũi
+
+  /* ---- mắt: hốc trái rỗng, mắt phải là mắt NGƯỜI ---- */
+  R(g,'#050407',1,-50,3,3);
+  if(lit){
+    R(g,am,4,-50,4,3);                        // mống mắt vàng nhạt
+    R(g,'#100c14',4,-49,4,1);                 // đồng tử = thanh ngang
+  } else {
+    R(g,'#ddd3bb',4,-50,4,3);                 // lòng trắng
+    R(g,'#100c14',5,-49,2,2);                 // đồng tử tròn, như mắt người
+  }
+  if(chasing){
+    R(g,bl,3,-51,6,1);
+    R(g,'#ff3b30',5,-49,2,2);                 // nó thôi giả vờ
+  }
+
+  /* ---- miệng: há ra đớp, hoặc khe khép có răng ---- */
+  if(chomp){
+    R(g,'#0a0806',8,-46,7,5);                 // họng
+    R(g,'#3a0a0c',9,-44,5,3);
+    R(g,bone,9,-46,1,1); R(g,bone,11,-46,1,1); R(g,bone,13,-46,1,1);   // răng trên
+    R(g,bone,9,-42,1,1); R(g,bone,11,-42,1,1);                          // răng dưới
+    R(g,bone2,8,-41,7,2);                     // hàm dưới tụt xuống
+    R(g,'#7d7466',8,-41,7,1);
+    R(g,bl,12,-45,1,2); R(g,bl,9,-40,2,1);    // máu mép miệng
+  } else {
+    R(g,'#0a0806',9,-46,4,1);
+    R(g,bone,9,-46,1,1); R(g,bone,11,-46,1,1);
+  }
+
+  /* ---- râu dê, nhưng là tóc người: ba sợi rời ---- */
+  R(g,fur3,8,-44,1,4); R(g,fur3,10,-44,1,3); R(g,fur3,12,-44,1,2);
+
+  /* ---- sừng: một cong, một gãy; vòng dây thừng quanh cái lành ---- */
+  R(g,bone2,-2,-55,3,3); R(g,bone,-5,-57,4,3); R(g,bone2,-8,-58,3,2);
+  R(g,boneHi,-8,-58,2,1);
+  R(g,bone,6,-56,3,4);                        // sừng cụt
+  R(g,boneHi,6,-56,3,1);                      // mặt gãy lộ xương trắng
+  R(g,'#6b5a3a',5,-58,5,1); R(g,'#6b5a3a',5,-57,1,2);
+
+  /* ---- tai dê rủ ---- */
+  R(g,fur2,-4,-52,3,2); R(g,fur,-6,-51,3,2);
+
+  /* ---- đúng một vệt máu, từ mép miệng ---- */
+  R(g,bl,11,-45,1,2);
+
   g.restore();
 }
 
 function camera(){
   return { x:clamp(L.p.x-VW/2,0,L.map.w*T-VW), y:clamp(L.p.y-VH/2,0,L.map.h*T-VH) };
 }
+/* ---------- CẢM GIÁC MÁY QUAY CẦM TAY ----------
+   Camera nhích 1px theo nhịp thở và nhịp bước, rung khi bị săn, và có
+   "auto-iris": bật/tắt đèn pin thì mắt máy quay tự chỉnh sáng thay vì nhảy ngay. */
+const camFeel={x:0,y:0,ix:0,iy:0,iris:1,spike:0,lastLight:false};
+function tickCamera(dt){
+  if(!L||!L.p) return;
+  const p=L.p, moving=p.moving&&!p.hidden;
+  const running=moving&&keys.run&&!keys.sneak&&!p.tired;
+  const amp=moving?(running?1.7:1):.4, f=running?11:8.4;
+  const bx=Math.sin(clock*f*.5)*.8*amp;
+  const by=Math.abs(Math.sin(clock*f))*1.2*amp;
+  const threat=(L.m&&L.grace<=0&&!p.hidden)?clamp(1-dist(L.m,p)/150,0,1):0;
+  const jx=(Math.random()-.5)*threat*1.1, jy=(Math.random()-.5)*threat*1.1;
+  const k=Math.min(1,dt*9);
+  camFeel.x+=(bx+jx-camFeel.x)*k;
+  camFeel.y+=(by+jy-camFeel.y)*k;
+  camFeel.ix=Math.round(camFeel.x);
+  camFeel.iy=Math.round(camFeel.y);
+  const lit=!!(p.light&&!p.hidden&&p.battery>0);
+  if(lit!==camFeel.lastLight){ camFeel.spike=lit?.34:-.2; camFeel.lastLight=lit; }
+  camFeel.spike*=Math.max(0,1-dt*2.2);
+  const target=clamp((lit?1:1.1)-camFeel.spike,.7,1.18);
+  camFeel.iris+=(target-camFeel.iris)*Math.min(1,dt*4);
+}
+
+/* ---------- AUTOTILING: nối mép giữa các loại địa hình ---------- */
+const SEAM=[
+ {bank:'#0a1a28',foam:'#6f9ab0',edge:'#2b2a20',leaf:'#0b1a14',leaf2:'#244a3a',dark:'#080b0c'},
+ {bank:'#08160e',foam:'#6f9a86',edge:'#2b2a20',leaf:'#0b1a11',leaf2:'#2d5a36',dark:'#07090a'},
+ {bank:'#120d08',foam:'#9a8a70',edge:'#332c22',leaf:'#14180e',leaf2:'#434d2b',dark:'#080706'},
+ {bank:'#0d1012',foam:'#9aa8ac',edge:'#2f322c',leaf:'#1c2018',leaf2:'#4d5744',dark:'#08090a'},
+ {bank:'#0b0810',foam:'#8f7fa0',edge:'#241e2b',leaf:'#17131c',leaf2:'#4d4260',dark:'#060409'}
+];
+function tileFamily(c){
+  if(c==='~') return 'water';
+  if(c==='=') return 'bridge';
+  if(c==='#'||c==='X') return 'tree';
+  if(c==='W'||c==='_'||c==='c') return 'wood';
+  if(c===':') return 'path';
+  if(c==='b') return 'bush';
+  return 'grass';
+}
+const openFam=a=>a==='grass'||a==='path'||a==='wood'||a==='bush';
+function drawTileSeams(cx,cy){
+  const S=SEAM[L.ci]||SEAM[0];
+  const x0=Math.floor(cx/T)-1, x1=Math.floor((cx+VW)/T)+1;
+  const y0=Math.floor(cy/T)-1, y1=Math.floor((cy+VH)/T)+1;
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+    const c=tileAt(x,y); if(c==='X') continue;
+    const f=tileFamily(c), X=x*T-cx, Y=y*T-cy, h=(x*7+y*13)&3;
+    const n=tileFamily(tileAt(x,y-1)), s=tileFamily(tileAt(x,y+1));
+    const w=tileFamily(tileAt(x-1,y)), e=tileFamily(tileAt(x+1,y));
+    if(f==='water'){
+      const bank=a=>a!=='water'&&a!=='bridge';
+      if(bank(n)){ R(ctx,S.bank,X,Y,16,3); R(ctx,S.foam,X,Y+2,16,1); }
+      if(bank(s)){ R(ctx,S.bank,X,Y+13,16,3); R(ctx,S.foam,X,Y+13,16,1); }
+      if(bank(w)){ R(ctx,S.bank,X,Y,3,16); R(ctx,S.foam,X+2,Y,1,16); }
+      if(bank(e)){ R(ctx,S.bank,X+13,Y,3,16); R(ctx,S.foam,X+13,Y,1,16); }
+    } else if(f==='grass'){
+      if(n==='water'){ for(let i=0;i<5;i++) R(ctx,S.leaf,X+2+((i*5+h)&11),Y+1,1,2+((i+h)&1)); }
+      if(s==='water'){ for(let i=0;i<5;i++) R(ctx,S.leaf,X+2+((i*5+h)&11),Y+12,1,2+((i+h)&1)); }
+      if(w==='water'){ for(let i=0;i<4;i++) R(ctx,S.leaf,X+1,Y+2+((i*5+h)&11),2,1); }
+      if(e==='water'){ for(let i=0;i<4;i++) R(ctx,S.leaf,X+13,Y+2+((i*5+h)&11),2,1); }
+      if(h===0) R(ctx,'#5a5a52',X+6,Y+6,2,1);
+      if(n==='path') dth(ctx,S.edge,X,Y,16,2,0);
+      if(s==='path') dth(ctx,S.edge,X,Y+14,16,2,1);
+      if(w==='path') dth(ctx,S.edge,X,Y,2,16,0);
+      if(e==='path') dth(ctx,S.edge,X+14,Y,2,16,1);
+    } else if(f==='tree'){
+      const over=(bx,by,bw,bh)=>{ dth(ctx,S.leaf2,bx,by,bw,bh,0); dth(ctx,S.leaf,bx,by+1,bw,bh,1); };
+      if(openFam(n)) over(X,Y-3,16,3);
+      if(openFam(s)) over(X,Y+16,16,3);
+      if(openFam(w)) over(X-3,Y,3,16);
+      if(openFam(e)) over(X+16,Y,3,16);
+    } else if(c==='W'){
+      if(tileAt(x,y+1)==='_') dth(ctx,S.dark,X,Y+16,16,3,0);
+      if(tileAt(x+1,y)==='_') dth(ctx,S.dark,X+16,Y,3,16,1);
+    } else if(f==='bush'){
+      if(n!=='bush') dth(ctx,S.dark,X,Y,16,2,0);
+      if(s!=='bush') dth(ctx,S.dark,X,Y+14,16,2,1);
+      if(w!=='bush') dth(ctx,S.dark,X,Y,2,16,0);
+      if(e!=='bush') dth(ctx,S.dark,X+14,Y,2,16,1);
+    }
+  }
+}
+
 function drawWorld(){
-  const C=L.C, p=L.p, m=L.m, cam=camera(), cx=Math.round(cam.x), cy=Math.round(cam.y);
+  const C=L.C, p=L.p, m=L.m, cam=camera(), cx=Math.round(cam.x)+camFeel.ix, cy=Math.round(cam.y)+camFeel.iy;
   ctx.save(); if(shake>0) ctx.translate(Math.round(rnd(-3,3)*Math.min(1,shake*2)),Math.round(rnd(-2,2)*Math.min(1,shake*2)));
   R(ctx,'#000',-5,-5,VW+10,VH+10);
   for(let y=Math.floor(cy/T);y<=Math.floor((cy+VH)/T);y++)for(let x=Math.floor(cx/T);x<=Math.floor((cx+VW)/T);x++){
-    const c=tileAt(x,y); if(c!=='X') ctx.drawImage(tileImg(c,(x*7+y*13+(x*y)%3)%4,L.ci),x*T-cx,y*T-cy);
+    const c=tileAt(x,y); if(c==='X') continue;
+    const X=x*T-cx, Y=y*T-cy, hg=c==='W'?7:0;
+    /* tường có chiều cao: mặt đứng nhìn về phía camera + đỉnh dời lên,
+       nên khối nhà đọc ra khối chứ không còn là miếng sàn dán hình ván */
+    if(hg && tileAt(x,y+1)!=='W'){
+      const fg=ctx.createLinearGradient(0,Y+T-hg,0,Y+T);
+      fg.addColorStop(0,'#4e3722'); fg.addColorStop(.45,'#332515'); fg.addColorStop(1,'#160f09');
+      ctx.fillStyle=fg; ctx.fillRect(X,Y+T-hg,T,hg);
+      R(ctx,'#6e4d30',X,Y+T-hg,T,1);
+      R(ctx,'#2a1d13',X,Y+T-1,T,1);
+    }
+    ctx.drawImage(tileImg(c,(x*7+y*13+(x*y)%3)%4,L.ci),X,Y-hg);
   }
+  drawTileSeams(cx,cy);
   // lối thoát
   const ex=L.map.exit.x*T+8-cx, ey=L.map.exit.y*T+8-cy;
   drawExit(ctx,ex,ey,L.ci,L.escape);
   for(const it of L.items) if(!it.got) drawItem(ctx,C.icon,it.x*T+8-cx,it.y*T+8-cy);
   for(const b of L.bats) if(!b.got) drawBattery(ctx,b.x*T+8-cx,b.y*T+8-cy);
   for(const s of L.rocks) if(!s.got) drawRock(ctx,s.x*T+8-cx,s.y*T+8-cy);
+  const goatLit=!!(p.light&&!p.hidden&&L.grace<=0&&dist(m,p)<130&&Math.abs(angDiff(Math.atan2(m.y-p.y,m.x-p.x),p.ang))<.55&&los(p,m));
   const actors=[];
   if(!p.hidden) actors.push({z:p.y,f:()=>{ E(ctx,'rgba(0,0,0,.4)',p.x-cx,p.y-cy+5,7,2.5); drawPlayer(ctx,p.x-cx,p.y-cy+1,p.ang,p.moving); }});
   for(const v of L.vy) if(!v.gone) actors.push({z:v.y,f:()=>{ const x=v.x-cx,y=v.y-cy; if(!v.tells.includes('shadow')) E(ctx,'rgba(0,0,0,.55)',x+4,y+6,9,3); drawPerson(ctx,x,y+1,Math.atan2(p.y-v.y,p.x-v.x),false,VY_PAL);
       if(!v.tells.includes('breath')&&(clock%2.2)<1){ const k=clock%2.2; ctx.globalAlpha=.55*(1-k); E(ctx,'#e8f2ff',x+6+k*7,y-12-k*5,1.5+k*3,1.5+k*2); ctx.globalAlpha=1; } }});
   if(L.follower) actors.push({z:L.follower.y,f:()=>drawPerson(ctx,L.follower.x-cx,L.follower.y-cy+1,p.ang,p.moving,VY_PAL)});
-  if(L.grace<=0) actors.push({z:m.y,f:()=>{ E(ctx,'rgba(0,0,0,.45)',m.x-cx,m.y-cy+5,9,3); drawGoat(ctx,m.x-cx,m.y-cy,m.ang,m.wait<=0&&m.stun<=0); }});
+  if(L.grace<=0) actors.push({z:m.y,f:()=>{ E(ctx,'rgba(0,0,0,.45)',m.x-cx,m.y-cy+5,9,3); drawGoat(ctx,m.x-cx,m.y-cy,m.ang,m.wait<=0&&m.stun<=0,goatLit,m.state==='chase',m.state==='chase'?1:clamp(m.notice||0,0,1)); }});
   actors.sort((a,b)=>a.z-b.z).forEach(a=>a.f());
   if(L.thrown){ const s=L.thrown; E(ctx,'#cfd3da',s.x0+(s.x1-s.x0)*s.t-cx,s.y0+(s.y1-s.y0)*s.t-cy-Math.sin(s.t*3.14)*22,2,2); }
 
   /* --- bóng tối + đèn pin --- */
   dk.globalCompositeOperation='source-over'; dk.clearRect(0,0,VW,VH);
-  dk.fillStyle=`rgba(2,3,9,${C.cave?.92:.89})`; dk.fillRect(0,0,VW,VH);
+  const darkA=Math.min(.96,(C.cave?.92:.89)*camFeel.iris); dk.fillStyle=`rgba(2,3,9,${darkA})`; dk.fillRect(0,0,VW,VH);
   dk.globalCompositeOperation='destination-out';
   const px=p.x-cx, py=p.y-cy;
   const fan=(a0,a1,len,n,alpha)=>{
@@ -143,7 +327,7 @@ function drawWorld(){
   for(const b of L.bats) if(!b.got) hole(b.x*T+8-cx,b.y*T+8-cy,9,.5);
   if(L.escape) hole(ex,ey,34,.9);
   // rọi trúng nó thì thấy cả thân trên, không bị cắt ngang bởi bóng cây
-  if(p.light&&!p.hidden&&L.grace<=0&&dist(m,p)<130&&Math.abs(angDiff(Math.atan2(m.y-p.y,m.x-p.x),p.ang))<.55&&los(p,m)) hole(m.x-cx,m.y-cy-24,28,.75);
+  if(goatLit) hole(m.x-cx,m.y-cy-26,30,.75);
   ctx.drawImage(darkC,0,0);
   if(C.fog){ for(let i=0;i<7;i++){ const x=((i*97+clock*(5+i)-cx*.5)%(VW+160)+VW+160)%(VW+160)-80, y=((i*61-cy*.5)%VH+VH)%VH; const g=ctx.createRadialGradient(x,y,2,x,y,70); g.addColorStop(0,'rgba(170,185,200,.085)'); g.addColorStop(1,'rgba(170,185,200,0)'); ctx.fillStyle=g; ctx.fillRect(x-70,y-70,140,140); } }
 
@@ -151,7 +335,7 @@ function drawWorld(){
   const eyes=(x,y,col,al)=>{ ctx.globalAlpha=al; R(ctx,col,Math.round(x)-3,Math.round(y),2,2); R(ctx,col,Math.round(x)+2,Math.round(y),2,2); ctx.globalAlpha=1; };
   if(L.grace<=0&&dist(m,p)<175&&los(p,m)){
     const facing=Math.abs(angDiff(Math.atan2(p.y-m.y,p.x-m.x),m.ang))<1.5;
-    if(facing) eyes(m.x-cx+(Math.cos(m.ang)<0?-3:3),m.y-cy-39,m.state==='chase'?'#ff2a2a':'#ffd23f',(clock%3.7<.14)?0:1);
+    if(facing&&!goatLit) eyes(m.x-cx+(Math.cos(m.ang)<0?-3:3),m.y-cy-47,m.state==='chase'?'#ff2a2a':'#ffd23f',(clock%3.7<.14)?0:1);
   }
   if(L.decoyEyes) eyes(L.decoyEyes.x-cx,L.decoyEyes.y-cy-18,'#ffd23f',clamp(L.decoyEyes.t,0,.75));
   for(const v of L.vy) if(!v.gone&&v.tells.includes('eyes')&&p.light&&!p.hidden&&dist(v,p)<110&&Math.abs(angDiff(Math.atan2(v.y-p.y,v.x-p.x),p.ang))<.5&&los(p,v)) eyes(v.x-cx,v.y-cy-12,'#ffe14a',1);
@@ -205,6 +389,7 @@ function drawStoryScene(canvas,chapter){
           const pendingCtx=pendingCanvas.getContext('2d');
           pendingCtx.imageSmoothingEnabled=false;
           pendingCtx.drawImage(oldBridgeSceneImage,0,0,320,180);
+          grimBridge(pendingCtx,320,180);
         }
         pendingOldBridgeCanvases.clear();
       };
@@ -213,6 +398,7 @@ function drawStoryScene(canvas,chapter){
     }
     if(oldBridgeSceneImage.complete&&oldBridgeSceneImage.naturalWidth>0){
       ctx.drawImage(oldBridgeSceneImage,0,0,320,180);
+      grimBridge(ctx,320,180);
     }else{
       ctx.fillStyle='#060709'; ctx.fillRect(0,0,320,180);
       pendingOldBridgeCanvases.add(canvas);

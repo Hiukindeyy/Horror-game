@@ -328,6 +328,17 @@ const GameAudio = (() => {
     toneHit({ time: t, type: 'sine', freq: 60, freqEnd: 30, vol: 0.9 * k, decay: 0.8 });
   }
 
+  // Hơi thở ướt sát mic: luồng khí hít vào + nước nhầy trong họng + tiếng rít dưới cổ.
+  // close: 0..1 — càng gần thì càng to và càng nhiều nước.
+  function wetBreath(close = 0.5) {
+    if (!running()) return;
+    const k = (state.reduced ? 0.4 : 1) * (0.45 + close * 0.65), t = now() + 0.01;
+    noiseHit({ time: t, type: 'bandpass', freq: 240, freqEnd: 880, q: 1.1, vol: 0.30 * k, attack: 0.22, decay: 0.36 });
+    noiseHit({ time: t + 0.05, type: 'bandpass', freq: 1450, freqEnd: 680, q: 6, vol: 0.17 * k, attack: 0.10, decay: 0.30 });
+    noiseHit({ time: t + 0.21, type: 'bandpass', freq: 2300, q: 9, vol: 0.06 * k, attack: 0.02, decay: 0.18 });
+    toneHit({ time: t, type: 'sine', freq: 76, freqEnd: 56, vol: 0.11 * k, attack: 0.18, decay: 0.48 });
+  }
+
   // ---------- samples (Goatman voice etc.) ----------
   // src can be a URL or a data: URI. NOTE: fetch() of a local file does NOT work
   // when the page is opened via file://, so for the offline single-HTML build,
@@ -407,7 +418,7 @@ const GameAudio = (() => {
 
   return {
     init, setThreat, holdBreath, footstep, flashlight, rustle, hide,
-    rockThrow, rockImpact, swell, jumpScare, duck, unduck, creak, branchSnap,
+    rockThrow, rockImpact, swell, jumpScare, wetBreath, duck, unduck, creak, branchSnap,
     loadBuffer, playPositional, spatial,
     setMuted, toggleMute, setMasterVolume, setVolume, setReducedScares, pause, resume,
     get threat() { return state.threat; },

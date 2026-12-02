@@ -345,6 +345,42 @@ function scenePost(g,W,H,seed,bias){
   for(let i=0;i<3;i++){ const y=(r()*(H-14))|0, h=1+(r()*5|0), dx=((r()-.5)*16)|0; g.drawImage(g.canvas,0,y,W,h,dx,y,W,h); }   // rách băng
   g.fillStyle='rgba(120,10,10,.08)'; g.fillRect(0,0,W,H);
 }
+/* Hạ nhiệt ảnh cầu: tối, lạnh, sương, mây cắt ngang trăng, hạt phim.
+   Mục đích: đọc như một khung hình camera an ninh hỏng, không phải tranh phong cảnh. */
+function grimBridge(g,W,H){
+  // 1. nhân tối + ngả lạnh toàn khung
+  g.globalCompositeOperation='multiply';
+  const m=g.createLinearGradient(0,0,0,H);
+  m.addColorStop(0,'#8a95a3'); m.addColorStop(.55,'#626a79'); m.addColorStop(1,'#4a5260');
+  g.fillStyle=m; g.fillRect(0,0,W,H);
+  g.globalCompositeOperation='source-over';
+  // 2. mây rách cắt ngang mặt trăng
+  for(let i=0;i<2;i++){ const y=H*(.16+i*.11), hh=H*(.035+i*.018);
+    const cg=g.createLinearGradient(0,y-hh,0,y+hh);
+    cg.addColorStop(0,'rgba(18,22,30,0)'); cg.addColorStop(.5,`rgba(18,22,30,${.72-i*.22})`); cg.addColorStop(1,'rgba(18,22,30,0)');
+    g.fillStyle=cg; g.fillRect(0,y-hh,W,hh*2); }
+  // 3. sương nằm ngang, dày dần về phía cuối cầu
+  for(let i=0;i<5;i++){ const y=H*(.40+i*.075), hh=H*.05;
+    const fg=g.createLinearGradient(0,y-hh,0,y+hh);
+    fg.addColorStop(0,'rgba(146,164,176,0)'); fg.addColorStop(.5,`rgba(146,164,176,${.19-i*.028})`); fg.addColorStop(1,'rgba(146,164,176,0)');
+    g.fillStyle=fg; g.fillRect(0,y-hh,W,hh*2); }
+  // 4. đúng một quầng ấm: đuôi xe
+  g.globalCompositeOperation='lighter';
+  const rg=g.createRadialGradient(W*.5,H*.88,2,W*.5,H*.88,W*.28);
+  rg.addColorStop(0,'rgba(255,120,50,.20)'); rg.addColorStop(1,'rgba(255,90,30,0)');
+  g.fillStyle=rg; g.fillRect(0,0,W,H);
+  g.globalCompositeOperation='source-over';
+  // 5. vignette bóp hai bên
+  const vg=g.createRadialGradient(W*.5,H*.52,H*.30,W*.5,H*.52,W*.86);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(.62,'rgba(0,0,0,.34)'); vg.addColorStop(1,'rgba(2,3,6,.86)');
+  g.fillStyle=vg; g.fillRect(0,0,W,H);
+  // 6. hạt + dòng quét
+  for(let i=0;i<520;i++){ const b=Math.random()<.55?0:200+Math.random()*45;
+    g.fillStyle=`rgba(${b},${b},${b*.95},${.05+Math.random()*.10})`;
+    g.fillRect(Math.random()*W|0,Math.random()*H|0,1,1); }
+  g.fillStyle='rgba(0,0,0,.10)'; for(let y=0;y<H;y+=2) g.fillRect(0,y,W,1);
+}
+
 function drawScene(canvas,ch){
   const W=320,H=180; canvas.width=W; canvas.height=H;
   const g=canvas.getContext('2d'); g.imageSmoothingEnabled=false;

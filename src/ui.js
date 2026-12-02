@@ -99,7 +99,7 @@ function scheduleTitleIdleEvent(){
     GameAudio.jumpScare(1); playGoatmanVoice();
     let frame=0;
     const paint=()=>{
-      lowFace(progress.soft?0:frame++,.9,!progress.soft);
+      lowFace(progress.soft?0:frame++,.9,!progress.soft,progress.soft?false:(frame>4&&(Math.floor((frame-4)/3)%2===0)));
       g.imageSmoothingEnabled=false;
       g.clearRect(0,0,face.width,face.height);
       g.drawImage(faceC,0,0,face.width,face.height);

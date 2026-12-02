@@ -440,9 +440,15 @@ function updateMonster(dt){
   } else m.sniff=0;
 
   if(m.state==='chase'){
-    if(sees){ m.lost=0; m.lastSeen={x:p.x,y:p.y}; m.target=chaseAim(m,p,t); }
+    if(sees){ m.lost=0; m.lastSeen={x:p.x,y:p.y}; m.lastVel={x:p.vx||0,y:p.vy||0}; m.target=chaseAim(m,p,t); }
     else {
-      if(m.lost===0&&m.lastSeen) m.target={x:m.lastSeen.x,y:m.lastSeen.y};
+      if(m.lost===0&&m.lastSeen){
+        /* mất dấu: đoán hướng bạn đang chạy, cắt góc thay vì chạy về chỗ cũ */
+        const v=m.lastVel||{x:0,y:0}, th=Math.hypot(v.x,v.y);
+        let ax=m.lastSeen.x, ay=m.lastSeen.y;
+        if(th>28){ const lead=Math.min(46,th*.42); ax+=v.x/th*lead; ay+=v.y/th*lead; }
+        m.target=SOLID.has(tileAt(Math.floor(ax/T),Math.floor(ay/T)))?{x:m.lastSeen.x,y:m.lastSeen.y}:{x:ax,y:ay};
+      }
       m.lost+=dt;
       const clue=chaseNoise(m);
       if(clue) m.target={x:clue.x,y:clue.y};
@@ -452,8 +458,8 @@ function updateMonster(dt){
     else follow(dt,t.chase);
     if(p.hidden){
       if(m.sawHide&&dist(m,p)<24){ caught('It saw where you hid.'); return; }
-      if(!m.sawHide&&m.lost>1.2){ startSearch(m.target,4.5); }
-    } else if(m.lost>3.6){ startSearch(m.target,5); }
+      if(!m.sawHide&&m.lost>1.2){ startSearch(m.target,6); }
+    } else if(m.lost>3.6){ startSearch(m.target,7); }
   } else if(m.state==='investigate'){
     if(follow(dt,t.speed*1.28)) startSearch(m.target,3.2);
   } else if(m.state==='search'){
@@ -512,6 +518,7 @@ function vyTransform(v,msg){
 /* ---------- vòng cập nhật ---------- */
 function update(dt){
   L.time+=dt;
+  tickCamera(dt);
   if(L.restoreFade>0) L.restoreFade=Math.max(0,L.restoreFade-dt);
   updatePlayer(dt); if(mode!=='play') return;
   updateMonster(dt); if(mode!=='play') return;
