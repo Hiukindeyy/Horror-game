@@ -12,10 +12,11 @@ const GameAudio = (() => {
   let ctx = null, master, ambDuck, ambFilter, reverbSend, white, brown;
   const bus = {};          // sfx, amb, drone, heart, voice
   const buffers = {};      // decoded sample buffers (e.g. goatman voice)
-  const state = { threat: 0, breath: false, muted: false, reduced: false };
+  const state = { threat: 0, breath: false, muted: false, reduced: false, masterVolume: 1 };
   let drone = null, heartTimer = null, ambTimer = null;
 
   const MASTER_VOL = 0.85;
+  const BUS_DEFAULTS = { sfx: 0.9, amb: 0.6, drone: 0.5, heart: 0.9, voice: 1 };
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const now = () => ctx.currentTime;
@@ -112,7 +113,7 @@ const GameAudio = (() => {
     brown = makeNoise('brown', 4);
 
     master = ctx.createGain();
-    master.gain.value = state.muted ? 0 : MASTER_VOL;
+    master.gain.value = state.muted ? 0 : MASTER_VOL * state.masterVolume;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -18; comp.ratio.value = 4;
     master.connect(comp); comp.connect(ctx.destination);
@@ -131,11 +132,11 @@ const GameAudio = (() => {
 
     // bus: [volume, destination, reverb send]
     const defs = {
-      sfx:   [0.9, master,    0.30],
-      amb:   [0.6, ambFilter, 0.20],
-      drone: [0.5, ambFilter, 0],
-      heart: [0.9, master,    0],
-      voice: [1.0, master,    0.25],
+      sfx:   [BUS_DEFAULTS.sfx, master,    0.30],
+      amb:   [BUS_DEFAULTS.amb, ambFilter, 0.20],
+      drone: [BUS_DEFAULTS.drone, ambFilter, 0],
+      heart: [BUS_DEFAULTS.heart, master,    0],
+      voice: [BUS_DEFAULTS.voice, master,    0.25],
     };
     for (const [name, [vol, dest, send]] of Object.entries(defs)) {
       const g = ctx.createGain(); g.gain.value = vol; g.connect(dest);
@@ -388,11 +389,17 @@ const GameAudio = (() => {
   // ---------- settings ----------
   function setMuted(m) {
     state.muted = !!m;
-    if (ctx) master.gain.setTargetAtTime(state.muted ? 0 : MASTER_VOL, now(), 0.05);
+    if (ctx) master.gain.setTargetAtTime(state.muted ? 0 : MASTER_VOL * state.masterVolume, now(), 0.05);
   }
   function toggleMute() { setMuted(!state.muted); return state.muted; }
-  function setVolume(busName, v) {                   // sfx | amb | drone | heart | voice
-    if (ctx && bus[busName]) bus[busName].gain.setTargetAtTime(clamp(v), now(), 0.05);
+  function setMasterVolume(v) {
+    state.masterVolume = clamp(v);
+    if (ctx) master.gain.setTargetAtTime(state.muted ? 0 : MASTER_VOL * state.masterVolume, now(), 0.05);
+  }
+  function setVolume(busName, v) {                   // Scale a bus relative to its original level.
+    if (ctx && bus[busName] && Object.prototype.hasOwnProperty.call(BUS_DEFAULTS, busName)) {
+      bus[busName].gain.setTargetAtTime(BUS_DEFAULTS[busName] * clamp(v), now(), 0.05);
+    }
   }
   function setReducedScares(b) { state.reduced = !!b; }
   function pause()  { if (ctx) return ctx.suspend(); }      // ESC pause menu
@@ -402,7 +409,7 @@ const GameAudio = (() => {
     init, setThreat, holdBreath, footstep, flashlight, rustle, hide,
     rockThrow, rockImpact, swell, jumpScare, duck, unduck, creak, branchSnap,
     loadBuffer, playPositional, spatial,
-    setMuted, toggleMute, setVolume, setReducedScares, pause, resume,
+    setMuted, toggleMute, setMasterVolume, setVolume, setReducedScares, pause, resume,
     get threat() { return state.threat; },
   };
 })();

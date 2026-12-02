@@ -5,10 +5,29 @@ let titleIdleTimer=0, titleScareTimer=0, titleFaceTimer=0, titleArtTimer=0, titl
 let audioPrimed=false;
 let goatmanAudioReady=Promise.resolve(false), goatmanVoiceHandle=null, goatmanVoiceOrigin=null, goatmanVoiceRequest=0;
 const KEYMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ShiftLeft:'run',ShiftRight:'run',KeyC:'sneak',Space:'breath'};
+const savedVolumes=progress.volumes&&typeof progress.volumes==='object'&&!Array.isArray(progress.volumes)?progress.volumes:{};
+function volumePercent(value){
+  const n=Number(value);
+  return value!==null&&Number.isFinite(n)?clamp(n,0,100):100;
+}
+progress.volumes={
+  master:volumePercent(savedVolumes.master),
+  effects:volumePercent(savedVolumes.effects),
+  ambience:volumePercent(savedVolumes.ambience),
+  voice:volumePercent(savedVolumes.voice),
+};
+function applyAudioVolumes(){
+  const volumes=progress.volumes;
+  GameAudio.setMasterVolume(volumes.master/100);
+  GameAudio.setVolume('sfx',volumes.effects/100);
+  for(const bus of ['amb','drone','heart']) GameAudio.setVolume(bus,volumes.ambience/100);
+  GameAudio.setVolume('voice',volumes.voice/100);
+}
 function initGameAudio(){
   if(audioPrimed) return goatmanAudioReady;
   audioPrimed=true;
   GameAudio.init();
+  applyAudioVolumes();
   GameAudio.setReducedScares(!!progress.soft);
   goatmanAudioReady=(async()=>await GameAudio.loadBuffer('goatman',GOATMAN_AUDIO_SOURCE))();
   return goatmanAudioReady;
@@ -109,7 +128,8 @@ for(const event of ['pointerdown','pointermove','keydown','wheel','touchstart'])
   },{passive:true});
 }
 addEventListener('keydown',e=>{
-  if(KEYMAP[e.code]&&(mode==='play'||e.code!=='Space')) e.preventDefault();
+  const rangeFocused=e.target instanceof HTMLInputElement&&e.target.type==='range';
+  if(KEYMAP[e.code]&&(mode==='play'||e.code!=='Space')&&!rangeFocused) e.preventDefault();
   if(e.code==='KeyM'){ toggleMute(); return; }
   if(mode==='play'){
     if(KEYMAP[e.code]){ keys[KEYMAP[e.code]]=true; if(e.code==='Space'&&!e.repeat) GameAudio.holdBreath(true); }
@@ -120,7 +140,7 @@ addEventListener('keydown',e=>{
     else if(e.code==='KeyQ') throwStone();
     else if(e.code==='Escape'||e.code==='KeyP') pause();
     else if(e.code==='KeyJ') journal();
-  } else if(uiKey){
+  } else if(uiKey&&(!rangeFocused||e.code==='Escape')){
     if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD','Enter','Space','KeyE','Escape'].includes(e.code)){ e.preventDefault(); if(!e.repeat||e.code.startsWith('Arrow')) uiKey(e.code); }
   }
 });
@@ -237,7 +257,31 @@ function howTo(back){
   panel({title:'How to play',list:['Move: WASD or arrow keys. Run: hold SHIFT. Sneak: hold C.','E: pick up, hide, talk. F: flashlight. Q: throw a rock. SPACE: hold your breath.','Move the mouse to aim your flashlight.','J: journal. ESC: pause. M: mute.','Red rings are its footsteps. Pink rings are the fake voice. A yellow bar over your head means it’s about to spot you.','The yellow arrow points to the nearest item. The green arrow points to the exit.','Every item you pick up makes it faster, sharper and more likely to hunt near you.'],buttons:[{label:'Back',back:true,fn:back}]});
 }
 function settings(back){
-  panel({title:'Settings',lines:['Easy mode: it is slower and hears less. Your battery and breath last longer.'],buttons:[
+  panel({title:'Settings',lines:['Easy mode: it is slower and hears less. Your battery and breath last longer.'],extra:c=>{
+    const controls=document.createElement('div'); controls.className='volume-controls';
+    const options=[
+      ['master','Master volume'],
+      ['effects','Effects'],
+      ['ambience','Ambience'],
+      ['voice','Goatman voice'],
+    ];
+    for(const [key,label] of options){
+      const row=document.createElement('label'); row.className='volume-row';
+      const name=document.createElement('span'); name.textContent=label;
+      const range=document.createElement('input'); range.type='range'; range.min='0'; range.max='100'; range.step='1';
+      range.value=progress.volumes[key]; range.setAttribute('aria-label',label);
+      const output=document.createElement('output'); output.textContent=`${range.value}%`;
+      range.addEventListener('input',()=>{
+        const value=volumePercent(range.value);
+        progress.volumes[key]=value;
+        output.textContent=`${value}%`;
+        applyAudioVolumes();
+      });
+      range.addEventListener('change',persist);
+      row.append(name,range,output); controls.appendChild(row);
+    }
+    c.appendChild(controls);
+  },buttons:[
     {label:`Easy mode: ${progress.easy?'ON':'OFF'}`,fn:()=>{ progress.easy=!progress.easy; persist(); settings(back); }},
     {label:`Reduced scares (calmer, quieter): ${progress.soft?'ON':'OFF'}`,fn:()=>{ progress.soft=!progress.soft; GameAudio.setReducedScares(progress.soft); persist(); settings(back); }},
     {label:`VHS effects (glitches, grain): ${progress.fx?'ON':'OFF'}`,fn:()=>{ progress.fx=!progress.fx; persist(); applyFx(); settings(back); }},
