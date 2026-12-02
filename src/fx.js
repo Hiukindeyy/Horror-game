@@ -203,7 +203,7 @@ function drawScare(t){
   }
   if(t>HOLD){ const u=clamp((t-HOLD)/(END-HOLD),0,1); ctx.fillStyle=`rgba(0,0,0,${u*.88})`; ctx.fillRect(0,0,VW,VH); }
   lensBlood(t);
-  if(t>HOLD+.05){ ctx.globalAlpha=clamp((t-HOLD-.05)*3,0,1); ctx.fillStyle='#ff3b30'; ctx.font='bold 26px VT323, monospace'; ctx.textAlign='center'; ctx.fillText('DON’T ANSWER',VW/2+rnd(-2,2),VH-24+rnd(-1,1)); ctx.textAlign='left'; ctx.globalAlpha=1; }
+  if(t>HOLD+.05){ ctx.globalAlpha=clamp((t-HOLD-.05)*3,0,1); ctx.fillStyle='#ff3b30'; ctx.font='bold 26px VT323, monospace'; ctx.textAlign='center'; ctx.fillText(tr('DON’T ANSWER'),VW/2+rnd(-2,2),VH-24+rnd(-1,1)); ctx.textAlign='left'; ctx.globalAlpha=1; }
 }
 
 /* ---------- sự kiện kỳ quái: chỉ để dọa, không gây hại ---------- */
@@ -239,8 +239,8 @@ function drawRetroOverlay(){
     if(!flick){ R(ctx,'#000',x-6,y-26,12,28); R(ctx,'#000',x-8,y-22,2,22); R(ctx,'#000',x+6,y-22,2,22); R(ctx,'#000',x-4,y-34,8,10); R(ctx,'#000',x-10,y-36,4,4); R(ctx,'#000',x+6,y-36,4,4); R(ctx,'#efe6d0',x-4,y-30,2,2); R(ctx,'#efe6d0',x+2,y-30,2,2); }
   }
   if(e&&e.kind==='face'){ const el=e.dur-e.t; lowFace(Math.floor(el*9)+3,.9,true,el>.14); ctx.imageSmoothingEnabled=false; ctx.globalAlpha=.82; ctx.drawImage(faceC,0,0,VW,VH); ctx.globalAlpha=1; }
-  if(e&&e.kind==='whisper'){ ctx.font='bold 20px VT323, monospace'; ctx.textAlign='center'; const jx=Math.round(rnd(-1,1)); ctx.fillStyle='#000'; ctx.fillText(e.text,e.x+jx+2,e.y+2); ctx.globalAlpha=clamp(Math.min(e.t,e.dur-e.t)*3,0,1); ctx.fillStyle='#e0302c'; ctx.fillText(e.text,e.x+jx,e.y); ctx.globalAlpha=1; ctx.textAlign='left'; }
+  if(e&&e.kind==='whisper'){ const text=tr(e.text); ctx.font='bold 20px VT323, monospace'; ctx.textAlign='center'; const jx=Math.round(rnd(-1,1)); ctx.fillStyle='#000'; ctx.fillText(text,e.x+jx+2,e.y+2); ctx.globalAlpha=clamp(Math.min(e.t,e.dur-e.t)*3,0,1); ctx.fillStyle='#e0302c'; ctx.fillText(text,e.x+jx,e.y); ctx.globalAlpha=1; ctx.textAlign='left'; }
 }
 function tapeStamp(sec){
-  const s=Math.floor(sec); return `${(L.p.battery<25&&Math.floor(clock*2)%2)?'■':'▶'} PLAY  ${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}  10/31/98`;
+  const s=Math.floor(sec);   return `${(L.p.battery<25&&Math.floor(clock*2)%2)?'■':'▶'} ${tr('PLAY')}  ${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}  10/31/98`;
 }

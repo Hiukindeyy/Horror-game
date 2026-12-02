@@ -7,7 +7,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const angDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const SAVE='tieng-goi-trong-rung-v1';
-let progress={unlocked:0,easy:false,soft:false,fx:true,best:null,ends:[]};
+let progress={unlocked:0,easy:false,soft:false,fx:true,best:null,ends:[],language:'en'};
 try{ Object.assign(progress,JSON.parse(localStorage.getItem(SAVE))||{}); }catch(e){}
 const persist=()=>{ try{ localStorage.setItem(SAVE,JSON.stringify(progress)); }catch(e){} };
 

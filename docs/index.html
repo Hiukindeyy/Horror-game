@@ -49,6 +49,8 @@ button:disabled{opacity:.4;cursor:default}
 .volume-row{display:grid;grid-template-columns:minmax(110px,1fr) minmax(90px,1.4fr) 42px;align-items:center;gap:10px;font-size:17px}
 .volume-row input[type=range]{width:100%;margin:0;accent-color:var(--lamp);cursor:pointer}
 .volume-row output{text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
+.volume-row.language-row{display:flex;justify-content:space-between}
+.language-select{min-width:140px;padding:4px 8px;color:var(--ink);background:#162026;border:1px solid var(--line);font:inherit}
 @media(max-width:420px){.volume-row{grid-template-columns:1fr 42px}.volume-row input[type=range]{grid-column:1/-1;grid-row:2}}
 .vy #card canvas{width:100%;max-width:360px;display:block;margin:6px auto;image-rendering:pixelated;border:1px solid var(--line)}
 .vy .btns{display:grid;grid-template-columns:1fr 1fr}
@@ -592,6 +594,7 @@ button:hover,button:focus-visible{
   font-size:clamp(11px,1.2vw,15px);
   letter-spacing:.2em;
 }
+html[lang="vi"] .title #card::before{content:"BẢN GHI ÂM  //  RỪNG PHÍA BẮC  //  1998"}
 .title #card::after{
   position:absolute;
   bottom:24px;
@@ -602,6 +605,7 @@ button:hover,button:focus-visible{
   letter-spacing:.24em;
   animation:recBlink 2.4s steps(1,end) infinite;
 }
+html[lang="vi"] .title #card::after{content:"MẤT TÍN HIỆU  ·  KHÔNG LỐI THOÁT"}
 .title #card h1{
   position:relative;
   width:min(520px,46vw);
@@ -622,6 +626,7 @@ button:hover,button:focus-visible{
   letter-spacing:.22em;
   text-shadow:none;
 }
+html[lang="vi"] .title #card h1::before{content:"BĂNG SINH TỒN 04"}
 .title-art{
   position:absolute;
   z-index:-1;
@@ -963,42 +968,42 @@ body.title-screen #view{border-color:transparent;outline:0;box-shadow:none}
 </style>
 <div id="wrap">
   <div id="view">
-    <canvas id="screen" width="288" height="168" aria-label="Game screen"></canvas>
+    <canvas id="screen" width="288" height="168" aria-label="Game screen" data-i18n-aria="Game screen"></canvas>
     <div id="hTop" class="hud"><div class="hud-meta"><div id="hChap"></div><div id="hTape"></div></div><div id="hGoal"></div><div id="hSideQuest"></div><div id="hDanger"></div></div>
     <div id="hBars" class="hud">
-      <div class="row"><span class="meter-icon" aria-hidden="true">▰</span><span class="meter-label">Battery</span><div class="track"><i id="fBat"></i></div></div>
-      <div class="row"><span class="meter-icon" aria-hidden="true">»</span><span class="meter-label">Stamina</span><div class="track"><i id="fSta"></i></div></div>
-      <div class="row"><span class="meter-icon" aria-hidden="true">◉</span><span class="meter-label">Breath</span><div class="track"><i id="fBre"></i></div></div>
+      <div class="row"><span class="meter-icon" aria-hidden="true">▰</span><span class="meter-label" data-i18n="Battery">Battery</span><div class="track"><i id="fBat"></i></div></div>
+      <div class="row"><span class="meter-icon" aria-hidden="true">»</span><span class="meter-label" data-i18n="Stamina">Stamina</span><div class="track"><i id="fSta"></i></div></div>
+      <div class="row"><span class="meter-icon" aria-hidden="true">◉</span><span class="meter-label" data-i18n="Breath">Breath</span><div class="track"><i id="fBre"></i></div></div>
       <div id="hStones"></div>
     </div>
-    <div id="hMiniMap" class="hud" role="group" aria-label="Nearby area map and detected characters">
-      <div class="map-head"><span>LOCAL MAP</span><span id="hMapSector"></span></div>
-      <canvas id="miniMap" width="96" height="84" aria-label="Map of the nearby area"></canvas>
-      <div class="map-legend" aria-hidden="true"><span><i class="legend-dot legend-you"></i>YOU</span><span><i class="legend-dot legend-contact"></i>NPC</span><span><i class="legend-dot legend-threat"></i>THREAT</span></div>
+    <div id="hMiniMap" class="hud" role="group" aria-label="Nearby area map and detected characters" data-i18n-aria="Nearby area map and detected characters">
+      <div class="map-head"><span data-i18n="LOCAL MAP">LOCAL MAP</span><span id="hMapSector"></span></div>
+      <canvas id="miniMap" width="96" height="84" aria-label="Map of the nearby area" data-i18n-aria="Map of the nearby area"></canvas>
+      <div class="map-legend" aria-hidden="true"><span><i class="legend-dot legend-you"></i><span data-i18n="YOU">YOU</span></span><span><i class="legend-dot legend-contact"></i><span data-i18n="NPC">NPC</span></span><span><i class="legend-dot legend-threat"></i><span data-i18n="THREAT">THREAT</span></span></div>
     </div>
-    <div id="hHotbar" class="hud" role="group" aria-label="Quick actions">
-      <span class="hotbar-head">FIELD CONTROLS</span>
-      <button type="button" class="quick-slot" data-quick="use" aria-label="Use or interact, E"><span class="slot-key">E</span><span class="slot-name">Use</span></button>
-      <button type="button" class="quick-slot" data-quick="light" aria-label="Toggle flashlight, F"><span class="slot-key">F</span><span class="slot-name">Lamp</span></button>
-      <button type="button" class="quick-slot" data-quick="throw" aria-label="Throw a rock, Q"><span class="slot-key">Q</span><span class="slot-name">Rock</span></button>
-      <button type="button" class="quick-slot" data-quick="sneak" aria-label="Sneak, C"><span class="slot-key">C</span><span class="slot-name">Sneak</span></button>
-      <button type="button" class="quick-slot" data-hold="breath" aria-label="Hold breath, Space"><span class="slot-key">SPACE</span><span class="slot-name">Breath</span></button>
+    <div id="hHotbar" class="hud" role="group" aria-label="Quick actions" data-i18n-aria="Quick actions">
+      <span class="hotbar-head" data-i18n="FIELD CONTROLS">FIELD CONTROLS</span>
+      <button type="button" class="quick-slot" data-quick="use" aria-label="Use or interact, E" data-i18n-aria="Use or interact, E"><span class="slot-key">E</span><span class="slot-name" data-i18n="Use">Use</span></button>
+      <button type="button" class="quick-slot" data-quick="light" aria-label="Toggle flashlight, F" data-i18n-aria="Toggle flashlight, F"><span class="slot-key">F</span><span class="slot-name" data-i18n="Lamp">Lamp</span></button>
+      <button type="button" class="quick-slot" data-quick="throw" aria-label="Throw a rock, Q" data-i18n-aria="Throw a rock, Q"><span class="slot-key">Q</span><span class="slot-name" data-i18n="Rock">Rock</span></button>
+      <button type="button" class="quick-slot" data-quick="sneak" aria-label="Sneak, C" data-i18n-aria="Sneak, C"><span class="slot-key">C</span><span class="slot-name" data-i18n="Sneak">Sneak</span></button>
+      <button type="button" class="quick-slot" data-hold="breath" aria-label="Hold breath, Space" data-i18n-aria="Hold breath, Space"><span class="slot-key">SPACE</span><span class="slot-name" data-i18n="Breath">Breath</span></button>
     </div>
     <div id="caption" class="toast" aria-live="polite" hidden></div>
     <div id="msg" class="toast" aria-live="polite" hidden></div>
     <div id="prompt" class="toast" hidden></div>
   </div>
-  <div id="bar"><button type="button" id="bPause">Pause (Esc)</button><button type="button" id="bMute">Sound: on</button><button type="button" id="bFull">Fullscreen</button></div>
+  <div id="bar"><button type="button" id="bPause" data-i18n="Pause (Esc)">Pause (Esc)</button><button type="button" id="bMute">Sound: on</button><button type="button" id="bFull" data-i18n="Fullscreen">Fullscreen</button></div>
   <div id="pad">
-    <div id="cross"><span></span><button type="button" data-hold="up" aria-label="Up">▲</button><span></span><button type="button" data-hold="left" aria-label="Left">◀</button><span></span><button type="button" data-hold="right" aria-label="Right">▶</button><span></span><button type="button" data-hold="down" aria-label="Down">▼</button><span></span></div>
-    <div id="acts"><button type="button" id="tAct">Use</button><button type="button" id="tLight">Light</button><button type="button" data-toggle="run">Run</button><button type="button" data-toggle="sneak">Sneak</button><button type="button" id="tThrow">Throw</button><button type="button" data-hold="breath">Hold breath</button></div>
+    <div id="cross"><span></span><button type="button" data-hold="up" aria-label="Up" data-i18n-aria="Up">▲</button><span></span><button type="button" data-hold="left" aria-label="Left" data-i18n-aria="Left">◀</button><span></span><button type="button" data-hold="right" aria-label="Right" data-i18n-aria="Right">▶</button><span></span><button type="button" data-hold="down" aria-label="Down" data-i18n-aria="Down">▼</button><span></span></div>
+    <div id="acts"><button type="button" id="tAct" data-i18n="Use">Use</button><button type="button" id="tLight" data-i18n="Light">Light</button><button type="button" data-toggle="run" data-i18n="Run">Run</button><button type="button" data-toggle="sneak" data-i18n="Sneak">Sneak</button><button type="button" id="tThrow" data-i18n="Throw">Throw</button><button type="button" data-hold="breath" data-i18n="Hold breath">Hold breath</button></div>
   </div>
 </div>
 <div id="overlay"><div id="card"></div></div>
 <div id="idleScare" hidden role="alert" aria-live="assertive">
   <canvas id="idleFace" width="192" height="112"></canvas>
-  <p>YOU’VE WAITED LONG ENOUGH.</p>
-  <p class="idle-hint">HE’S STARTING THE GAME FOR YOU.</p>
+  <p data-i18n="You have waited long enough.">YOU’VE WAITED LONG ENOUGH.</p>
+  <p class="idle-hint" data-i18n="HE’S STARTING THE GAME FOR YOU.">HE’S STARTING THE GAME FOR YOU.</p>
 </div>
 <div id="idleTap" hidden aria-hidden="true">▼</div>
 <script>
@@ -1124,6 +1129,320 @@ function spread(map,n,r,avoid,minD){
     if(tries%300===0) need*=.8;
   }
   return out;
+}
+let activeLanguage='en';
+const VI_TEXT={
+  'The Call in the Woods':'Tiếng Gọi Trong Rừng',
+  'The Old Bridge':'Cây Cầu Cũ',
+  'The Whispering Woods':'Khu Rừng Thì Thầm',
+  'The Abandoned Camp':'Khu Cắm Trại Bỏ Hoang',
+  'The Foggy Farm':'Nông Trại Mù Sương',
+  'The Lair':'Hang Ổ',
+  'COMPLETE':'HOÀN THÀNH',
+  'First Vy':'Vy thứ nhất',
+  'Second Vy':'Vy thứ hai',
+  'gas can':'can xăng',
+  'gas cans':'can xăng',
+  'map piece':'mảnh bản đồ',
+  'map pieces':'mảnh bản đồ',
+  'fuse':'cầu chì',
+  'fuses':'cầu chì',
+  'rusty key':'chìa khóa gỉ',
+  'rusty keys':'chìa khóa gỉ',
+  'silver bell':'chuông bạc',
+  'silver bells':'chuông bạc',
+  'Start game':'Bắt đầu',
+  'New game':'Chơi mới',
+  'FIELD RECORDING  //  NORTH WOODS  //  1998':'BẢN GHI ÂM  //  RỪNG PHÍA BẮC  //  1998',
+  'NO SIGNAL  ·  NO WAY OUT':'MẤT TÍN HIỆU  ·  KHÔNG LỐI THOÁT',
+  'SURVIVAL TAPE 04':'BĂNG SINH TỒN 04',
+  'Get back to the car by the bridge':'quay lại chiếc xe bên cây cầu',
+  'Reach the stone gate to the north':'đến cổng đá ở phía bắc',
+  'Open the electric gate at the far end of camp':'mở cổng điện ở cuối khu cắm trại',
+  'Open the cellar door under the barn':'mở cửa hầm dưới chuồng',
+  'Run for the cave entrance':'chạy đến lối vào hang',
+  'The real Vy':'Vy thật',
+  'The real Vy’s breath fogs in the cold.':'Hơi thở của Vy thật tạo thành làn sương trong giá lạnh.',
+  'The real Vy casts a shadow.':'Vy thật có bóng.',
+  'The real Vy’s eyes don’t shine yellow under your light.':'Mắt Vy thật không phát sáng vàng dưới ánh đèn của bạn.',
+  'Before you go':'Trước khi vào rừng',
+  'Paused':'Đã tạm dừng',
+  'Journal':'Nhật ký',
+  'Settings':'Cài đặt',
+  'Chapters':'Các chương',
+  'How to play':'Cách chơi',
+  'TRUE ENDING: Daybreak':'KẾT THÚC THẬT: Bình minh',
+  'BAD ENDING: The Passenger':'KẾT THÚC XẤU: Kẻ đi nhờ',
+  'ENDING: Alone':'KẾT THÚC: Đơn độc',
+  'END OF CHAPTER 5':'KẾT THÚC CHƯƠNG 5',
+  'YOU FINISHED THE GAME':'BẠN ĐÃ HOÀN THÀNH TRÒ CHƠI',
+  'It got you':'Nó đã bắt được bạn',
+  'Retry from saved checkpoint':'Thử lại từ điểm lưu gần nhất',
+  'Next':'Tiếp',
+  'Back':'Quay lại',
+  'Cancel':'Hủy',
+  'Resume':'Tiếp tục',
+  'Close':'Đóng',
+  'Main menu':'Menu chính',
+  'Restart chapter':'Chơi lại chương',
+  'Next chapter':'Chương tiếp theo',
+  'Enter the woods':'Vào rừng',
+  'Replay final chapter':'Chơi lại chương cuối',
+  'Delete checkpoint':'Xóa điểm lưu',
+  'Delete checkpoint?':'Xóa điểm lưu?',
+  'Start a new chapter?':'Bắt đầu chương mới?',
+  'Only the mid-chapter checkpoint will be erased. Unlocked chapters will remain.':'Chỉ điểm lưu giữa chương bị xóa. Các chương đã mở khóa vẫn được giữ nguyên.',
+  'Starting a new chapter will erase your current checkpoint. Unlocked chapters will remain.':'Bắt đầu chương mới sẽ xóa điểm lưu hiện tại. Các chương đã mở khóa vẫn được giữ nguyên.',
+  'If you hear someone call your name in the woods, don’t answer.':'Nếu nghe thấy ai đó gọi tên bạn trong rừng, đừng trả lời.',
+  'A pixelated Goatman skull in the static':'Đầu lâu Người Dê ẩn trong nhiễu hình',
+  'A horror game with jump scares. Headphones recommended.':'Game kinh dị có cảnh hù dọa bất ngờ. Khuyên dùng tai nghe.',
+  'Game screen':'Màn hình trò chơi',
+  'Nearby area map and detected characters':'Bản đồ khu vực lân cận và các nhân vật được phát hiện',
+  'Map of the nearby area':'Bản đồ khu vực lân cận',
+  'Quick actions':'Thao tác nhanh',
+  'LOCAL MAP':'BẢN ĐỒ KHU VỰC',
+  'YOU':'BẠN',
+  'NPC':'NHÂN VẬT',
+  'THREAT':'NGUY HIỂM',
+  'FIELD CONTROLS':'ĐIỀU KHIỂN',
+  'Battery':'Pin',
+  'Stamina':'Thể lực',
+  'Breath':'Hơi thở',
+  'Use':'Dùng',
+  'Lamp':'Đèn',
+  'Rock':'Đá',
+  'Sneak':'Đi lén',
+  'Pause (Esc)':'Tạm dừng (Esc)',
+  'Sound: on':'Âm thanh: bật',
+  'Sound: off':'Âm thanh: tắt',
+  'Fullscreen':'Toàn màn hình',
+  'Run':'Chạy',
+  'Light':'Đèn pin',
+  'Throw':'Ném',
+  'Hold breath':'Nín thở',
+  'Up':'Lên',
+  'Down':'Xuống',
+  'Left':'Trái',
+  'Right':'Phải',
+  'Use or interact, E':'Dùng hoặc tương tác, E',
+  'Toggle flashlight, F':'Bật/tắt đèn pin, F',
+  'Throw a rock, Q':'Ném đá, Q',
+  'Sneak, C':'Đi lén, C',
+  'Hold breath, Space':'Nín thở, Space',
+  'the east':'phía đông',
+  'the southeast':'phía đông nam',
+  'the south':'phía nam',
+  'the southwest':'phía tây nam',
+  'the west':'phía tây',
+  'the northwest':'phía tây bắc',
+  'the north':'phía bắc',
+  'the northeast':'phía đông bắc',
+  'Language':'Ngôn ngữ',
+  'English':'Tiếng Anh',
+  'Tiếng Việt':'Tiếng Việt',
+  'Master volume':'Âm lượng tổng',
+  'Effects':'Hiệu ứng',
+  'Ambience':'Âm thanh môi trường',
+  'Goatman voice':'Giọng Người Dê',
+  'Easy mode: it is slower and hears less. Your battery and breath last longer.':'Chế độ dễ: quái chậm hơn và nghe kém hơn. Pin và hơi thở của bạn dùng được lâu hơn.',
+  'Move with WASD or the arrow keys. Hold SHIFT to run (very loud). Hold C to sneak.':'Di chuyển bằng WASD hoặc phím mũi tên. Giữ SHIFT để chạy (rất ồn). Giữ C để đi lén.',
+  'F turns the flashlight on or off. It helps you see, but it also helps IT see you.':'Nhấn F để bật hoặc tắt đèn pin. Đèn giúp bạn nhìn thấy, nhưng cũng giúp NÓ nhìn thấy bạn.',
+  'Press E next to a bush, hollow log or wardrobe to hide. When it comes close, HOLD SPACE to hold your breath.':'Nhấn E cạnh bụi cây, khúc gỗ rỗng hoặc tủ để trốn. Khi nó đến gần, GIỮ SPACE để nín thở.',
+  'Move: WASD or arrow keys. Run: hold SHIFT. Sneak: hold C.':'Di chuyển: WASD hoặc phím mũi tên. Chạy: giữ SHIFT. Đi lén: giữ C.',
+  'E: pick up, hide, talk. F: flashlight. Q: throw a rock. SPACE: hold your breath.':'E: nhặt đồ, trốn, trò chuyện. F: bật đèn pin. Q: ném đá. SPACE: nín thở.',
+  'Move the mouse to aim your flashlight.':'Di chuyển chuột để hướng đèn pin.',
+  'J: journal. ESC: pause. M: mute.':'J: nhật ký. ESC: tạm dừng. M: tắt tiếng.',
+  'Red rings are its footsteps. Pink rings are the fake voice. A yellow bar over your head means it’s about to spot you.':'Vòng đỏ là tiếng bước chân của nó. Vòng hồng là giọng giả. Thanh vàng trên đầu báo hiệu nó sắp phát hiện ra bạn.',
+  'The yellow arrow points to the nearest item. The green arrow points to the exit.':'Mũi tên vàng chỉ vật phẩm gần nhất. Mũi tên xanh chỉ lối thoát.',
+  'Every item you pick up makes it faster, sharper and more likely to hunt near you.':'Mỗi món đồ bạn nhặt khiến nó nhanh hơn, tinh ý hơn và có xu hướng săn lùng bạn.',
+  'Easy mode: ON':'Chế độ dễ: BẬT',
+  'Easy mode: OFF':'Chế độ dễ: TẮT',
+  'Reduced scares (calmer, quieter): ON':'Giảm hù dọa (dịu hơn, ít âm thanh hơn): BẬT',
+  'Reduced scares (calmer, quieter): OFF':'Giảm hù dọa (dịu hơn, ít âm thanh hơn): TẮT',
+  'VHS effects (glitches, grain): ON':'Hiệu ứng VHS (nhiễu, hạt phim): BẬT',
+  'VHS effects (glitches, grain): OFF':'Hiệu ứng VHS (nhiễu, hạt phim): TẮT',
+  'What’s your dog’s name?':'Tên con chó của cậu là gì?',
+  'Biscuit. You promised to feed him, remember?':'Biscuit. Cậu đã hứa cho nó ăn, nhớ không?',
+  'Pepper. Did you forget?':'Pepper. Cậu quên rồi à?',
+  'My dog...? Oh. Max.':'Chó của tớ...? À. Max.',
+  'Vy’s dog is named Biscuit.':'Chó của Vy tên là Biscuit.',
+  'How do you knock on my door?':'Cậu gõ cửa nhà tớ thế nào?',
+  'Three knocks, a pause, then two.':'Gõ ba tiếng, ngừng một chút, rồi thêm hai tiếng.',
+  'Two knocks, a pause, then three.':'Gõ hai tiếng, ngừng một chút, rồi thêm ba tiếng.',
+  'I don’t knock. I call your name.':'Tớ không gõ cửa. Tớ gọi tên cậu.',
+  'Vy’s knock: three, pause, two.':'Cách Vy gõ cửa: ba tiếng, ngừng, rồi hai tiếng.',
+  'What scares you the most?':'Điều gì khiến cậu sợ nhất?',
+  'Caterpillars. Don’t even mention them.':'Sâu bướm. Đừng nhắc đến chúng.',
+  'The dark... I’m scared of the dark.':'Bóng tối... tớ sợ bóng tối.',
+  'Nothing scares me. Come here.':'Không gì làm tớ sợ cả. Lại đây.',
+  'Vy isn’t scared of ghosts, only caterpillars.':'Vy không sợ ma, chỉ sợ sâu bướm.',
+  'What did I give you for your last birthday?':'Sinh nhật lần trước tớ tặng cậu gì?',
+  'The duck keychain.':'Móc khóa hình vịt.',
+  'A bracelet. It was lovely.':'Vòng tay. Nó đẹp lắm.',
+  'A present... a nice present. Come here, I’ll show you.':'Một món quà... món quà đẹp lắm. Lại đây, tớ cho cậu xem.',
+  'For Vy’s birthday, you gave her a duck keychain.':'Sinh nhật Vy, bạn đã tặng cô ấy một chiếc móc khóa hình vịt.',
+  'You both burst out of the cave as the sky begins to lighten. Silver bells ring behind you, and the cave falls silent.':'Hai người lao khỏi hang khi trời vừa hửng sáng. Tiếng chuông bạc vang lên phía sau, rồi hang động chìm vào im lặng.',
+  'In the car, Vy hangs her duck keychain from the mirror. Neither of you says a word. You don’t need to.':'Trong xe, Vy treo móc khóa hình vịt lên gương. Không ai nói gì. Cũng chẳng cần phải nói.',
+  'The two of you leave the woods at dawn. You drive her all the way home.':'Hai người rời khu rừng lúc bình minh. Bạn lái xe đưa cô ấy về tận nhà.',
+  'That night, someone knocks on your door. Two knocks. A pause. Three.':'Đêm đó, có ai gõ cửa nhà bạn. Hai tiếng. Ngừng một chút. Rồi ba tiếng.',
+  'Only now do you remember: the whole way home, she never took a breath.':'Đến lúc này bạn mới nhớ ra: suốt chặng đường về, cô ấy chưa từng thở.',
+  'You escape the cave at daybreak. Alone.':'Bạn thoát khỏi hang lúc bình minh. Một mình.',
+  'A voice calls your name from the woods. This time, you can’t tell whether it’s really Vy.':'Một giọng nói gọi tên bạn từ trong rừng. Lần này, bạn không biết đó có thật sự là Vy không.',
+  'the bush':'bụi cây',
+  'the hollow log':'khúc gỗ rỗng',
+  'the wardrobe':'tủ quần áo',
+  '11:47 PM. The car dies right at the old bridge. Phone signal: none.':'11:47 đêm. Xe chết máy ngay cây cầu cũ. Điện thoại: mất sóng.',
+  'Vy took her phone and went to find help. "Ten minutes," she joked. "If I don’t come back, feed Biscuit for me."':'Vy cầm điện thoại đi tìm người giúp. Cô ấy đùa: "Mười phút thôi. Nếu tớ không về, cho Biscuit ăn giúp nhé."',
+  'It has been an hour. Find the 3 spare gas cans nearby, get the engine running... then go find Vy.':'Đã một tiếng trôi qua. Hãy tìm 3 can xăng dự phòng gần đây, khởi động xe... rồi đi tìm Vy.',
+  'The engine starts. The headlights sweep across the tree line.':'Động cơ khởi động. Đèn pha quét ngang hàng cây.',
+  'Vy is standing there with her back to you. Then she walks straight into the woods.':'Vy đang đứng đó, quay lưng về phía bạn. Rồi cô ấy đi thẳng vào rừng.',
+  'You turn off the engine, grab your flashlight and follow.':'Bạn tắt máy, cầm đèn pin và đuổi theo.',
+  'NEW: It can copy Vy’s voice to lure you closer. Don’t trust the calls.':'MỚI: Nó có thể bắt chước giọng Vy để dụ bạn đến gần. Đừng tin những tiếng gọi.',
+  'NEW: Press Q to throw a rock. It will go to check the noise.':'MỚI: Nhấn Q để ném đá. Nó sẽ đi kiểm tra tiếng động.',
+  'Every trail in these woods looks the same. Torn pieces of a map are pinned to the trees.':'Lối mòn nào trong khu rừng này cũng giống nhau. Những mảnh bản đồ rách được ghim lên cây.',
+  'Find all 4 pieces to learn the way to the camp up north.':'Tìm đủ 4 mảnh để biết đường đến khu cắm trại phía bắc.',
+  'Somewhere, Vy’s voice calls your name. Then it says it again, exactly the same way, beat for beat.':'Ở đâu đó, giọng Vy gọi tên bạn. Rồi nó lặp lại lần nữa, giống hệt từng nhịp.',
+  'The map leads to a summer camp that closed in 1998.':'Tấm bản đồ dẫn đến khu cắm trại hè đã đóng cửa năm 1998.',
+  'Someone has just carved into the gate: "IT CAN BORROW FACES."':'Ai đó vừa khắc lên cánh cổng: "NÓ CÓ THỂ MƯỢN GƯƠNG MẶT."',
+  'NEW: You may meet "Vy". She might be real. She might not.':'MỚI: Bạn có thể gặp "Vy". Cô ấy có thể là thật... hoặc không.',
+  'Check her breath in the cold air, her shadow, and her eyes under your light. Ask about shared memories. Press J for your journal.':'Hãy nhìn hơi thở trong không khí lạnh, cái bóng và đôi mắt dưới ánh đèn. Hỏi về những kỷ niệm chung. Nhấn J để mở nhật ký.',
+  'The camp gate has no power. You need 5 fuses to open it.':'Cổng khu cắm trại mất điện. Bạn cần 5 cầu chì để mở nó.',
+  'The night guard’s log reads: "Last night, TWO kids with the same name were standing at the door."':'Nhật ký bảo vệ ghi: "Đêm qua, HAI đứa trẻ cùng tên đứng trước cửa."',
+  'The gate screeches and swings open.':'Cánh cổng rít lên rồi bật mở.',
+  'The dirt road leads to a farm. It reeks of goat.':'Con đường đất dẫn đến một nông trại. Mùi dê nồng nặc.',
+  'NEW: Fog weakens your flashlight, and batteries are harder to find.':'MỚI: Sương mù làm đèn pin yếu đi, pin cũng khó tìm hơn.',
+  'The fake is getting harder to spot. It makes fewer mistakes.':'Kẻ giả mạo ngày càng khó bị nhận ra. Nó mắc ít lỗi hơn.',
+  'The cellar door under the barn has 5 locks. Something is knocking from below.':'Cửa hầm dưới chuồng có 5 ổ khóa. Có thứ gì đó đang gõ từ bên dưới.',
+  'Three knocks, a pause, then two. That is how Vy always knocks on your door.':'Ba tiếng gõ, ngừng một chút, rồi thêm hai tiếng. Vy luôn gõ cửa nhà bạn như vậy.',
+  'The last lock drops to the floor.':'Ổ khóa cuối cùng rơi xuống sàn.',
+  'Stone stairs lead deep underground. There is candlelight below.':'Những bậc đá dẫn sâu xuống lòng đất. Bên dưới có ánh nến.',
+  'FINAL CHAPTER: Collect all 6 silver bells and two "Vys" will appear. Only ONE is real.':'CHƯƠNG CUỐI: Thu thập đủ 6 chuông bạc, hai "Vy" sẽ xuất hiện. Chỉ MỘT người là thật.',
+  'Long ago, people hung silver bells to keep it in this cave. Someone has taken them all down.':'Từ lâu, người ta treo chuông bạc để nhốt nó trong hang này. Ai đó đã tháo hết chuông xuống.',
+  'Gather all 6 bells. Then find Vy. Then run.':'Thu thập đủ 6 chiếc chuông. Tìm Vy. Rồi chạy.',
+  'Battery dead! Find a spare.':'Hết pin! Hãy tìm pin dự phòng.',
+  'You gasp for air!':'Bạn thở hổn hển!',
+  'Out of breath...':'Bạn hết hơi...',
+  '*SNAP* — you stepped on a dry branch':'*RẮC* — bạn giẫm lên cành cây khô',
+  'The corn rustles around you.':'Những cây ngô xào xạc quanh bạn.',
+  '+ Battery (flashlight recharged)':'+ Pin (đèn pin đã được sạc)',
+  '+ Rock (Q to throw)':'+ Đá (nhấn Q để ném)',
+  'Exit hiding':'Rời chỗ nấp',
+  'Talk to "Vy"':'Nói chuyện với "Vy"',
+  'It SAW you go in!':'NÓ ĐÃ THẤY BẠN TRỐN VÀO!',
+  'Hidden. Hold SPACE to hold your breath when it’s close.':'Đã nấp. Giữ SPACE để nín thở khi nó ở gần.',
+  'All 6 bells. TWO voices that sound like Vy are calling. Follow the white arrow.':'Đủ 6 chiếc chuông. HAI giọng nói giống Vy đang gọi bạn. Đi theo mũi tên trắng.',
+  'It knows you’re trying to escape.':'Nó biết bạn đang tìm cách trốn thoát.',
+  'You can’t throw while hiding.':'Bạn không thể ném đá khi đang trốn.',
+  'You’re out of rocks.':'Bạn hết đá rồi.',
+  'The flashlight is dead.':'Đèn pin đã hết pin.',
+  'IT SEES YOU. RUN!':'NÓ THẤY BẠN. CHẠY ĐI!',
+  'It heard you breathing.':'Nó nghe thấy tiếng bạn thở.',
+  'It saw where you hid.':'Nó thấy chỗ bạn trốn.',
+  'It caught up with you.':'Nó đã đuổi kịp bạn.',
+  'You walked right into it in the dark.':'Bạn đi thẳng vào chỗ nó trong bóng tối.',
+  'Someone is waiting in the woods... (follow the white arrow)':'Có ai đó đang chờ trong rừng... (đi theo mũi tên trắng)',
+  'A goat bellows... it’s tracking you.':'Tiếng dê rống... nó đang lần theo bạn.',
+  'She grabs your hand. "Run!"':'Cô ấy nắm lấy tay bạn. "Chạy đi!"',
+  'She smiles and follows close behind you.':'Cô ấy mỉm cười rồi bám sát theo bạn.',
+  'It’s really Vy! "Take this battery and these rocks. I’ll lead it away. Meet me up ahead!"':'Đúng là Vy! "Cầm pin và đá này. Tớ sẽ dụ nó đi. Gặp cậu phía trước nhé!"',
+  'She starts crying and runs into the dark...':'Cô ấy bật khóc rồi chạy vào bóng tối...',
+  '"You don’t recognize me?" She turns away, hurt. That was the real Vy.':'"Cậu không nhận ra tớ sao?" Cô ấy buồn bã quay đi. Đó là Vy thật.',
+  'Find the real Vy':'Tìm Vy thật',
+  'WHAT YOU KNOW ABOUT VY AND ABOUT IT':'NHỮNG GÌ BẠN BIẾT VỀ VY VÀ NÓ',
+  'ONLY ONE OF THE TWO IS REAL':'CHỈ MỘT TRONG HAI LÀ THẬT',
+  'LOOK CLOSELY AT WHO’S IN FRONT OF YOU':'HÃY NHÌN KỸ NGƯỜI ĐANG Ở TRƯỚC MẶT BẠN',
+  'Your flashlight is dead.':'Đèn pin của bạn đã hết pin.',
+  'You only have time for 2 questions (asked: 0).':'Bạn chỉ có thời gian hỏi 2 câu.',
+  'You have waited long enough.':'Bạn đã chờ đủ lâu rồi.',
+  'HE’S STARTING THE GAME FOR YOU.':'NÓ SẼ BẮT ĐẦU TRÒ CHƠI THAY BẠN.',
+  'Don’t trust. Back away!':'Đừng tin. Lùi lại!',
+  'Not sure yet (step away)':'Chưa chắc (lùi ra xa)',
+  'Trust: "Come with me."':'Tin lời: "Đi cùng tôi."',
+  'Shine light on face':'Chiếu đèn vào mặt',
+  'Lower the light':'Hạ đèn xuống',
+  '"Minh... come here."':'"Minh... lại đây."',
+  '"I twisted my ankle..."':'"Tớ bị trẹo chân..."',
+  '"Don’t turn off the light. I can’t see you."':'"Đừng tắt đèn. Tớ không nhìn thấy cậu."',
+  '"It’s safe over here."':'"Ở đây an toàn lắm."',
+  '"Why are you hiding from me?"':'"Sao cậu trốn tớ?"',
+  '"Minh? Oh my god, is it really you...? Wait, don’t come closer yet. Ask me something first."':'"Minh? Trời ơi, đúng là cậu thật sao...? Khoan, đừng lại gần. Hỏi tớ điều gì đó trước đã."',
+  '"Minh! I’ve been looking everywhere for you. Come here, I know the way out."':'"Minh! Tớ tìm cậu khắp nơi. Lại đây, tớ biết đường ra."',
+  'DON’T ANSWER':'ĐỪNG TRẢ LỜI',
+  'PLAY':'PHÁT',
+  'IT KNOWS YOUR NAME':'NÓ BIẾT TÊN BẠN',
+  'DON’T LOOK BACK':'ĐỪNG NGOẢNH LẠI',
+  'WHO HAS THE LIGHT?':'AI ĐANG CẦM ĐÈN?',
+  'SHE ISN’T BREATHING':'CÔ ẤY KHÔNG THỞ',
+  'YOU’VE BEEN HERE':'BẠN ĐÃ TỪNG Ở ĐÂY',
+  'THREE... PAUSE... TWO':'BA... NGỪNG... HAI',
+  'IT’S BEHIND YOU':'NÓ Ở SAU LƯNG BẠN',
+  'MINH MINH MINH MINH':'MINH MINH MINH MINH',
+  'TAPE #1: "...it bleats like a goat, but it talks like a person."':'BĂNG #1: "...nó kêu như dê, nhưng nói như người."',
+  'TAPE #2: "The girl was outside my window. My room is upstairs."':'BĂNG #2: "Cô bé ở ngoài cửa sổ. Phòng tôi ở tầng trên."',
+  'TAPE #3: "It called me in my own voice."':'BĂNG #3: "Nó gọi tôi bằng chính giọng của tôi."',
+  'TAPE #4: "Count again. Four of us came. Now there are five."':'BĂNG #4: "Đếm lại đi. Có bốn người đến. Giờ thành năm rồi."',
+  'TAPE #5: "Silver bells. Only silver bells make it quiet."':'BĂNG #5: "Chuông bạc. Chỉ chuông bạc mới khiến nó im lặng."',
+  'TAPE #6: "...if anyone hears this tape, that wasn’t me."':'BĂNG #6: "...nếu ai nghe được cuộn băng này, người đó không phải tôi."',
+  'just now':'vừa xong',
+  ' minute ago':' phút trước',
+  ' minutes ago':' phút trước',
+  ' hour ago':' giờ trước',
+  ' hours ago':' giờ trước',
+  ' day ago':' ngày trước',
+  ' days ago':' ngày trước'
+};
+const VI_UPPER=Object.fromEntries(Object.entries(VI_TEXT).map(([en,vi])=>[en.toUpperCase(),vi.toUpperCase()]));
+const VI_LOWER=Object.fromEntries(Object.entries(VI_TEXT).map(([en,vi])=>[en.toLowerCase(),vi]));
+function setGameLanguage(language){ activeLanguage=language==='vi'?'vi':'en'; }
+function tr(value){
+  const text=String(value==null?'':value);
+  if(activeLanguage!=='vi') return text;
+  if(Object.prototype.hasOwnProperty.call(VI_TEXT,text)) return VI_TEXT[text];
+  if(Object.prototype.hasOwnProperty.call(VI_UPPER,text)) return VI_UPPER[text];
+  if(Object.prototype.hasOwnProperty.call(VI_LOWER,text.toLowerCase())) return VI_LOWER[text.toLowerCase()];
+  let m;
+  if((m=/^Continue · Chapter (\d+) - (.+)$/.exec(text))) return `Tiếp tục · Chương ${m[1]} - ${tr(m[2])}`;
+  if((m=/^Start Chapter (\d+)$/.exec(text))) return `Bắt đầu chương ${m[1]}`;
+  if((m=/^(\d+)\.\s+(.+?)\s+·\s+(☠+)$/.exec(text))) return `${m[1]}. ${tr(m[2])}  ·  ${m[3]}`;
+  if((m=/^(\d+)\. \?\?\? \(beat chapter (\d+) to unlock\)$/.exec(text))) return `${m[1]}. ??? (đánh bại chương ${m[2]} để mở khóa)`;
+  if((m=/^Chapter (\d+): (.+)\. Collected (\d+)\/(\d+) (.+)\.$/.exec(text))) return `Chương ${m[1]}: ${tr(m[2])}. Đã thu thập ${m[3]}/${m[4]} ${tr(m[5])}.`;
+  if((m=/^Chapter (\d+): (.+)$/.exec(text))) return `Chương ${m[1]}: ${tr(m[2])}`;
+  if((m=/^CHAPTER (\d+) \/ 5  ·  Difficulty (☠+)$/.exec(text))) return `CHƯƠNG ${m[1]} / 5  ·  Độ khó ${m[2]}`;
+  if((m=/^CHAPTER (\d+)$/.exec(text))) return `CHƯƠNG ${m[1]}`;
+  if((m=/^CHAPTER (\d+) COMPLETE$/.exec(text))) return `HOÀN THÀNH CHƯƠNG ${m[1]}`;
+  if((m=/^YOU SURVIVED CHAPTER (\d+)$/.exec(text))) return `BẠN ĐÃ SỐNG SÓT QUA CHƯƠNG ${m[1]}`;
+  if((m=/^(.+): ONLY ONE OF THE TWO IS REAL$/.exec(text))) return `${tr(m[1])}: CHỈ MỘT TRONG HAI LÀ THẬT`;
+  if((m=/^Find (\d+) (.+)\. Follow the yellow arrow\.$/.exec(text))) return `Tìm ${m[1]} ${tr(m[2])}. Đi theo mũi tên vàng.`;
+  if((m=/^Goal: collect (\d+) (.+), then (.+)\.$/.exec(text))) return `Mục tiêu: thu thập ${m[1]} ${tr(m[2])}, sau đó ${tr(m[3])}.`;
+  if((m=/^(.+)! It knows you’re trying to escape\.$/.exec(text))) return `${tr(m[1])}! Nó biết bạn đang tìm cách trốn thoát.`;
+  if((m=/^(.+): (\d+)\/(\d+)\. It’s getting more aggressive\.\.\.$/.exec(text))) return `${tr(m[1])}: ${m[2]}/${m[3]}. Nó ngày càng hung hãn...`;
+  if((m=/^Retry from checkpoint \((\d+)\/(\d+) items\)$/.exec(text))) return `Thử lại từ điểm lưu (${m[1]}/${m[2]} vật phẩm)`;
+  if((m=/^You only have time for (\d+) questions \(asked: (\d+)\)\.$/.exec(text))) return `Bạn chỉ có thời gian hỏi ${m[1]} câu (đã hỏi: ${m[2]}).`;
+  if((m=/^Ask: (.+)$/.exec(text))) return `Hỏi: ${tr(m[1])}`;
+  if((m=/^Pick up (.+)$/.exec(text))) return `Nhặt ${tr(m[1])}`;
+  if((m=/^Hide in (.+)$/.exec(text))) return `Nấp trong ${tr(m[1])}`;
+  if((m=/^Talk to (.+)$/.exec(text))) return `Nói chuyện với ${tr(m[1])}`;
+  if((m=/^\[E\] (.+)$/.exec(text))) return `[E] ${tr(m[1])}`;
+  if((m=/^(.+): (\d+)\/(\d+)$/.exec(text))) return `${tr(m[1])}: ${m[2]}/${m[3]}`;
+  if((m=/^Find (.+)$/.exec(text))) return `Tìm ${tr(m[1])}`;
+  if((m=/^Return to (.+)$/.exec(text))) return `Mang đồ về cho ${tr(m[1])}`;
+  if((m=/^"Vy’s" voice from (.+): (.+)$/.exec(text))) return `Giọng của "Vy" từ ${tr(m[1])}: ${tr(m[2])}`;
+  if((m=/^SIDE QUEST: (.+)$/.exec(text))) return `NHIỆM VỤ PHỤ: ${tr(m[1])}`;
+  if((m=/^Optional — (.+): (.+)$/.exec(text))) return `Tùy chọn — ${tr(m[1])}: ${tr(m[2])}`;
+  if((m=/^Danger (.+)$/.exec(text))) return `Nguy hiểm ${m[1]}`;
+  if((m=/^Rocks: (\d+)$/.exec(text))) return `Đá: ${m[1]}`;
+  if((m=/^Final chapter time: (.+)\.$/.exec(text))) return `Thời gian chương cuối: ${m[1]}.`;
+  if((m=/^Time: (.+)\.$/.exec(text))) return `Thời gian: ${m[1]}.`;
+  if((m=/^Unlocked Chapter (\d+): (.+)\. It will be harder\.$/.exec(text))) return `Đã mở khóa Chương ${m[1]}: ${tr(m[2])}. Chương này sẽ khó hơn.`;
+  if((m=/^Endings found: (\d+)\/3\.$/.exec(text))) return `Kết thúc đã tìm thấy: ${m[1]}/3.`;
+  if((m=/^"(.+)"$/.exec(text))&&Object.prototype.hasOwnProperty.call(VI_TEXT,m[1])) return `“${VI_TEXT[m[1]]}”`;
+  if(/^\d+ minute ago$/.test(text)) return `${text.split(' ')[0]} phút trước`;
+  if(/^\d+ minutes ago$/.test(text)) return `${text.split(' ')[0]} phút trước`;
+  if(/^\d+ hour ago$/.test(text)) return `${text.split(' ')[0]} giờ trước`;
+  if(/^\d+ hours ago$/.test(text)) return `${text.split(' ')[0]} giờ trước`;
+  if(/^\d+ day ago$/.test(text)) return `${text.split(' ')[0]} ngày trước`;
+  if(/^\d+ days ago$/.test(text)) return `${text.split(' ')[0]} ngày trước`;
+  return text;
 }
 /* ===========================================================================
    save.js - Mid-chapter checkpoint system for "The Call in the Woods"
@@ -1716,7 +2035,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const angDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const SAVE='tieng-goi-trong-rung-v1';
-let progress={unlocked:0,easy:false,soft:false,fx:true,best:null,ends:[]};
+let progress={unlocked:0,easy:false,soft:false,fx:true,best:null,ends:[],language:'en'};
 try{ Object.assign(progress,JSON.parse(localStorage.getItem(SAVE))||{}); }catch(e){}
 const persist=()=>{ try{ localStorage.setItem(SAVE,JSON.stringify(progress)); }catch(e){} };
 
@@ -3400,7 +3719,7 @@ function drawScare(t){
   }
   if(t>HOLD){ const u=clamp((t-HOLD)/(END-HOLD),0,1); ctx.fillStyle=`rgba(0,0,0,${u*.88})`; ctx.fillRect(0,0,VW,VH); }
   lensBlood(t);
-  if(t>HOLD+.05){ ctx.globalAlpha=clamp((t-HOLD-.05)*3,0,1); ctx.fillStyle='#ff3b30'; ctx.font='bold 26px VT323, monospace'; ctx.textAlign='center'; ctx.fillText('DON’T ANSWER',VW/2+rnd(-2,2),VH-24+rnd(-1,1)); ctx.textAlign='left'; ctx.globalAlpha=1; }
+  if(t>HOLD+.05){ ctx.globalAlpha=clamp((t-HOLD-.05)*3,0,1); ctx.fillStyle='#ff3b30'; ctx.font='bold 26px VT323, monospace'; ctx.textAlign='center'; ctx.fillText(tr('DON’T ANSWER'),VW/2+rnd(-2,2),VH-24+rnd(-1,1)); ctx.textAlign='left'; ctx.globalAlpha=1; }
 }
 
 /* ---------- sự kiện kỳ quái: chỉ để dọa, không gây hại ---------- */
@@ -3436,10 +3755,10 @@ function drawRetroOverlay(){
     if(!flick){ R(ctx,'#000',x-6,y-26,12,28); R(ctx,'#000',x-8,y-22,2,22); R(ctx,'#000',x+6,y-22,2,22); R(ctx,'#000',x-4,y-34,8,10); R(ctx,'#000',x-10,y-36,4,4); R(ctx,'#000',x+6,y-36,4,4); R(ctx,'#efe6d0',x-4,y-30,2,2); R(ctx,'#efe6d0',x+2,y-30,2,2); }
   }
   if(e&&e.kind==='face'){ const el=e.dur-e.t; lowFace(Math.floor(el*9)+3,.9,true,el>.14); ctx.imageSmoothingEnabled=false; ctx.globalAlpha=.82; ctx.drawImage(faceC,0,0,VW,VH); ctx.globalAlpha=1; }
-  if(e&&e.kind==='whisper'){ ctx.font='bold 20px VT323, monospace'; ctx.textAlign='center'; const jx=Math.round(rnd(-1,1)); ctx.fillStyle='#000'; ctx.fillText(e.text,e.x+jx+2,e.y+2); ctx.globalAlpha=clamp(Math.min(e.t,e.dur-e.t)*3,0,1); ctx.fillStyle='#e0302c'; ctx.fillText(e.text,e.x+jx,e.y); ctx.globalAlpha=1; ctx.textAlign='left'; }
+  if(e&&e.kind==='whisper'){ const text=tr(e.text); ctx.font='bold 20px VT323, monospace'; ctx.textAlign='center'; const jx=Math.round(rnd(-1,1)); ctx.fillStyle='#000'; ctx.fillText(text,e.x+jx+2,e.y+2); ctx.globalAlpha=clamp(Math.min(e.t,e.dur-e.t)*3,0,1); ctx.fillStyle='#e0302c'; ctx.fillText(text,e.x+jx,e.y); ctx.globalAlpha=1; ctx.textAlign='left'; }
 }
 function tapeStamp(sec){
-  const s=Math.floor(sec); return `${(L.p.battery<25&&Math.floor(clock*2)%2)?'■':'▶'} PLAY  ${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}  10/31/98`;
+  const s=Math.floor(sec);   return `${(L.p.battery<25&&Math.floor(clock*2)%2)?'■':'▶'} ${tr('PLAY')}  ${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}  10/31/98`;
 }
 /* ====== GIAO DIỆN, ĐIỀU KHIỂN, MÀN HÌNH ====== */
 const keys={}, mouse={x:0,y:0,t:0};
@@ -3571,8 +3890,8 @@ for(const event of ['pointerdown','pointermove','keydown','wheel','touchstart'])
   },{passive:true});
 }
 addEventListener('keydown',e=>{
-  const rangeFocused=e.target instanceof HTMLInputElement&&e.target.type==='range';
-  if(KEYMAP[e.code]&&(mode==='play'||e.code!=='Space')&&!rangeFocused) e.preventDefault();
+  const formControlFocused=e.target instanceof HTMLSelectElement||(e.target instanceof HTMLInputElement&&e.target.type==='range');
+  if(KEYMAP[e.code]&&(mode==='play'||e.code!=='Space')&&!formControlFocused) e.preventDefault();
   if(e.code==='KeyM'){ toggleMute(); return; }
   if(mode==='play'){
     if(KEYMAP[e.code]){ keys[KEYMAP[e.code]]=true; if(e.code==='Space'&&!e.repeat) GameAudio.holdBreath(true); }
@@ -3583,7 +3902,7 @@ addEventListener('keydown',e=>{
     else if(e.code==='KeyQ') throwStone();
     else if(e.code==='Escape'||e.code==='KeyP') pause();
     else if(e.code==='KeyJ') journal();
-  } else if(uiKey&&(!rangeFocused||e.code==='Escape')){
+  } else if(uiKey&&(!formControlFocused||e.code==='Escape')){
     if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD','Enter','Space','KeyE','Escape'].includes(e.code)){ e.preventDefault(); if(!e.repeat||e.code.startsWith('Arrow')) uiKey(e.code); }
   }
 });
@@ -3607,7 +3926,7 @@ for(const b of document.querySelectorAll('[data-quick]')){
   };
   b.addEventListener('click',()=>actions[b.dataset.quick]());
 }
-let muted=false; function toggleMute(){ muted=GameAudio.toggleMute(); if(muted) stopGoatmanVoice(); $('#bMute').textContent=muted?'Sound: off':'Sound: on'; }
+let muted=false; function toggleMute(){ muted=GameAudio.toggleMute(); if(muted) stopGoatmanVoice(); $('#bMute').textContent=tr(muted?'Sound: off':'Sound: on'); }
 $('#bMute').onclick=e=>{ e.target.blur(); toggleMute(); };
 $('#bPause').onclick=e=>{ e.target.blur(); if(mode==='play') pause(); };
 $('#bFull').onclick=e=>{ e.target.blur(); try{ if(document.fullscreenElement) document.exitFullscreen(); else { const p=document.documentElement.requestFullscreen(); p&&p.catch(()=>{}); } }catch(_){} };
@@ -3620,13 +3939,13 @@ function panel({title,sub,lines=[],list,buttons=[],cls='',extra}){
   }
   const o=$('#overlay'); o.hidden=false; o.className=cls; const c=$('#card'); c.innerHTML=''; portrait=null;
   const add=(tag,text,k)=>{ const e=document.createElement(tag); if(text!==undefined) e.textContent=text; if(k) e.className=k; c.appendChild(e); return e; };
-  if(sub) add('div',sub,'sub');
-  if(title) add(cls.includes('title')?'h1':'h2',title);
+  if(sub) add('div',tr(sub),'sub');
+  if(title) add(cls.includes('title')?'h1':'h2',tr(title));
   if(extra) extra(c);
-  for(const t of lines) add('p',t);
-  if(list){ const ul=add('ul'); for(const t of list){ const li=document.createElement('li'); li.textContent=t; ul.appendChild(li); } }
+  for(const t of lines) add('p',tr(t));
+  if(list){ const ul=add('ul'); for(const t of list){ const li=document.createElement('li'); li.textContent=tr(t); ul.appendChild(li); } }
   const w=add('div',undefined,'btns'); const els=[];
-  for(const b of buttons){ const e=document.createElement('button'); e.type='button'; if(b.id) e.id=b.id; e.textContent=b.label; e.disabled=!!b.disabled; e.onclick=()=>{ initGameAudio(); b.fn(); }; w.appendChild(e); els.push(e); }
+  for(const b of buttons){ const e=document.createElement('button'); e.type='button'; if(b.id) e.id=b.id; e.textContent=tr(b.label); e.disabled=!!b.disabled; e.onclick=()=>{ initGameAudio(); b.fn(); }; w.appendChild(e); els.push(e); }
   let i=Math.max(0,els.findIndex(e=>!e.disabled)); const opened=performance.now();
   const sel=()=>els.forEach((e,k)=>e.classList.toggle('sel',k===i));
   els.forEach((e,k)=>e.addEventListener('pointerenter',()=>{ i=k; sel(); })); sel(); c.scrollTop=0;
@@ -3642,11 +3961,11 @@ function closePanel(){ $('#overlay').hidden=true; uiKey=null; portrait=null; cle
 function resume(){ closePanel(); mode='play'; document.body.classList.add('playing'); GameAudio.resume(); }
 function story(pages,sub,title,done,i=0,sceneIndex=-1){
   mode='panel';
-  let n=0, timer=null; const text=pages[i];
+  let n=0, timer=null; const text=tr(pages[i]);
   const next=()=>{ if(n<text.length){ n=text.length; line.textContent=text; clearInterval(timer); return; } clearInterval(timer); i<pages.length-1?story(pages,sub,title,done,i+1,sceneIndex):done(); };
   const extra=sceneIndex<0?undefined:c=>{
     const frame=document.createElement('div'); frame.className='story-scene-frame';
-    const scene=document.createElement('canvas'); scene.className='story-scene'; scene.setAttribute('role','img'); scene.setAttribute('aria-label',`${title} pixel-art scene`);
+    const scene=document.createElement('canvas'); scene.className='story-scene'; scene.setAttribute('role','img'); scene.setAttribute('aria-label',`${tr(title)} pixel-art scene`);
     drawStoryScene(scene,sceneIndex);
     frame.appendChild(scene); c.appendChild(frame);
   };
@@ -3673,7 +3992,7 @@ function showTitle(){
   b.push({label:'Settings',fn:()=>settings(showTitle)});
   panel({title:'The Call in the Woods',cls:'title',extra:c=>{
     const art=document.createElement('div'); art.className='title-art';
-    const face=document.createElement('canvas'); face.className='title-art-canvas'; face.width=192; face.height=112; face.setAttribute('role','img'); face.setAttribute('aria-label','A pixelated Goatman skull in the static');
+    const face=document.createElement('canvas'); face.className='title-art-canvas'; face.width=192; face.height=112; face.setAttribute('role','img'); face.setAttribute('aria-label',tr('A pixelated Goatman skull in the static'));
     art.appendChild(face); c.appendChild(art);
   },lines:['If you hear someone call your name in the woods, don’t answer.','A horror game with jump scares. Headphones recommended.'],buttons:b});
   const face=$('.title-art-canvas'), g=face.getContext('2d');
@@ -3726,6 +4045,21 @@ function howTo(back){
 function settings(back){
   panel({title:'Settings',lines:['Easy mode: it is slower and hears less. Your battery and breath last longer.'],extra:c=>{
     const controls=document.createElement('div'); controls.className='volume-controls';
+    const languageRow=document.createElement('label'); languageRow.className='volume-row language-row';
+    const languageName=document.createElement('span'); languageName.textContent=tr('Language');
+    const language=document.createElement('select'); language.className='language-select'; language.setAttribute('aria-label',tr('Language'));
+    for(const [value,label] of [['en','English'],['vi','Tiếng Việt']]){
+      const option=document.createElement('option'); option.value=value; option.textContent=tr(label); language.appendChild(option);
+    }
+    language.value=progress.language;
+    language.addEventListener('change',()=>{
+      progress.language=language.value;
+      setGameLanguage(progress.language);
+      persist();
+      applyLanguage();
+      settings(back);
+    });
+    languageRow.append(languageName,language); controls.appendChild(languageRow);
     const options=[
       ['master','Master volume'],
       ['effects','Effects'],
@@ -3734,9 +4068,9 @@ function settings(back){
     ];
     for(const [key,label] of options){
       const row=document.createElement('label'); row.className='volume-row';
-      const name=document.createElement('span'); name.textContent=label;
+      const name=document.createElement('span'); name.textContent=tr(label);
       const range=document.createElement('input'); range.type='range'; range.min='0'; range.max='100'; range.step='1';
-      range.value=progress.volumes[key]; range.setAttribute('aria-label',label);
+      range.value=progress.volumes[key]; range.setAttribute('aria-label',tr(label));
       const output=document.createElement('output'); output.textContent=`${range.value}%`;
       range.addEventListener('input',()=>{
         const value=volumePercent(range.value);
@@ -3843,7 +4177,7 @@ function ending(kind,mins){
 
 /* HUD */
 const hudCache={};
-function setT(id,v){ if(hudCache[id]!==v){ hudCache[id]=v; $(id).textContent=v; } }
+function setT(id,v){ v=tr(v); if(hudCache[id]!==v){ hudCache[id]=v; $(id).textContent=v; } }
 function setW(id,v){ $(id).style.width=clamp(v,0,100)+'%'; }
 function updateHUD(){
   const p=L.p;
@@ -3876,6 +4210,17 @@ function frame(now){
   else if(portrait) drawPortrait(portrait.canvas,portrait.v,portrait.lit);
   requestAnimationFrame(frame);
 }
+function applyLanguage(){
+  progress.language=progress.language==='vi'?'vi':'en';
+  setGameLanguage(progress.language);
+  document.documentElement.lang=progress.language;
+  document.title=tr('The Call in the Woods');
+  document.querySelectorAll('[data-i18n]').forEach(node=>{ node.textContent=tr(node.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-aria]').forEach(node=>{ node.setAttribute('aria-label',tr(node.dataset.i18nAria)); });
+  $('#bMute').textContent=tr(muted?'Sound: off':'Sound: on');
+  for(const id of Object.keys(hudCache)) delete hudCache[id];
+  if(L) updateHUD();
+}
 SaveSystem.configure({capture:captureCheckpoint,apply:applyCheckpoint,isSafe:checkpointIsSafe});
-applyFx(); showTitle(); requestAnimationFrame(frame);
+applyLanguage(); applyFx(); showTitle(); requestAnimationFrame(frame);
 </script>

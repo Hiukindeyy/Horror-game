@@ -128,8 +128,8 @@ for(const event of ['pointerdown','pointermove','keydown','wheel','touchstart'])
   },{passive:true});
 }
 addEventListener('keydown',e=>{
-  const rangeFocused=e.target instanceof HTMLInputElement&&e.target.type==='range';
-  if(KEYMAP[e.code]&&(mode==='play'||e.code!=='Space')&&!rangeFocused) e.preventDefault();
+  const formControlFocused=e.target instanceof HTMLSelectElement||(e.target instanceof HTMLInputElement&&e.target.type==='range');
+  if(KEYMAP[e.code]&&(mode==='play'||e.code!=='Space')&&!formControlFocused) e.preventDefault();
   if(e.code==='KeyM'){ toggleMute(); return; }
   if(mode==='play'){
     if(KEYMAP[e.code]){ keys[KEYMAP[e.code]]=true; if(e.code==='Space'&&!e.repeat) GameAudio.holdBreath(true); }
@@ -140,7 +140,7 @@ addEventListener('keydown',e=>{
     else if(e.code==='KeyQ') throwStone();
     else if(e.code==='Escape'||e.code==='KeyP') pause();
     else if(e.code==='KeyJ') journal();
-  } else if(uiKey&&(!rangeFocused||e.code==='Escape')){
+  } else if(uiKey&&(!formControlFocused||e.code==='Escape')){
     if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD','Enter','Space','KeyE','Escape'].includes(e.code)){ e.preventDefault(); if(!e.repeat||e.code.startsWith('Arrow')) uiKey(e.code); }
   }
 });
@@ -164,7 +164,7 @@ for(const b of document.querySelectorAll('[data-quick]')){
   };
   b.addEventListener('click',()=>actions[b.dataset.quick]());
 }
-let muted=false; function toggleMute(){ muted=GameAudio.toggleMute(); if(muted) stopGoatmanVoice(); $('#bMute').textContent=muted?'Sound: off':'Sound: on'; }
+let muted=false; function toggleMute(){ muted=GameAudio.toggleMute(); if(muted) stopGoatmanVoice(); $('#bMute').textContent=tr(muted?'Sound: off':'Sound: on'); }
 $('#bMute').onclick=e=>{ e.target.blur(); toggleMute(); };
 $('#bPause').onclick=e=>{ e.target.blur(); if(mode==='play') pause(); };
 $('#bFull').onclick=e=>{ e.target.blur(); try{ if(document.fullscreenElement) document.exitFullscreen(); else { const p=document.documentElement.requestFullscreen(); p&&p.catch(()=>{}); } }catch(_){} };
@@ -177,13 +177,13 @@ function panel({title,sub,lines=[],list,buttons=[],cls='',extra}){
   }
   const o=$('#overlay'); o.hidden=false; o.className=cls; const c=$('#card'); c.innerHTML=''; portrait=null;
   const add=(tag,text,k)=>{ const e=document.createElement(tag); if(text!==undefined) e.textContent=text; if(k) e.className=k; c.appendChild(e); return e; };
-  if(sub) add('div',sub,'sub');
-  if(title) add(cls.includes('title')?'h1':'h2',title);
+  if(sub) add('div',tr(sub),'sub');
+  if(title) add(cls.includes('title')?'h1':'h2',tr(title));
   if(extra) extra(c);
-  for(const t of lines) add('p',t);
-  if(list){ const ul=add('ul'); for(const t of list){ const li=document.createElement('li'); li.textContent=t; ul.appendChild(li); } }
+  for(const t of lines) add('p',tr(t));
+  if(list){ const ul=add('ul'); for(const t of list){ const li=document.createElement('li'); li.textContent=tr(t); ul.appendChild(li); } }
   const w=add('div',undefined,'btns'); const els=[];
-  for(const b of buttons){ const e=document.createElement('button'); e.type='button'; if(b.id) e.id=b.id; e.textContent=b.label; e.disabled=!!b.disabled; e.onclick=()=>{ initGameAudio(); b.fn(); }; w.appendChild(e); els.push(e); }
+  for(const b of buttons){ const e=document.createElement('button'); e.type='button'; if(b.id) e.id=b.id; e.textContent=tr(b.label); e.disabled=!!b.disabled; e.onclick=()=>{ initGameAudio(); b.fn(); }; w.appendChild(e); els.push(e); }
   let i=Math.max(0,els.findIndex(e=>!e.disabled)); const opened=performance.now();
   const sel=()=>els.forEach((e,k)=>e.classList.toggle('sel',k===i));
   els.forEach((e,k)=>e.addEventListener('pointerenter',()=>{ i=k; sel(); })); sel(); c.scrollTop=0;
@@ -199,11 +199,11 @@ function closePanel(){ $('#overlay').hidden=true; uiKey=null; portrait=null; cle
 function resume(){ closePanel(); mode='play'; document.body.classList.add('playing'); GameAudio.resume(); }
 function story(pages,sub,title,done,i=0,sceneIndex=-1){
   mode='panel';
-  let n=0, timer=null; const text=pages[i];
+  let n=0, timer=null; const text=tr(pages[i]);
   const next=()=>{ if(n<text.length){ n=text.length; line.textContent=text; clearInterval(timer); return; } clearInterval(timer); i<pages.length-1?story(pages,sub,title,done,i+1,sceneIndex):done(); };
   const extra=sceneIndex<0?undefined:c=>{
     const frame=document.createElement('div'); frame.className='story-scene-frame';
-    const scene=document.createElement('canvas'); scene.className='story-scene'; scene.setAttribute('role','img'); scene.setAttribute('aria-label',`${title} pixel-art scene`);
+    const scene=document.createElement('canvas'); scene.className='story-scene'; scene.setAttribute('role','img'); scene.setAttribute('aria-label',`${tr(title)} pixel-art scene`);
     drawStoryScene(scene,sceneIndex);
     frame.appendChild(scene); c.appendChild(frame);
   };
@@ -230,7 +230,7 @@ function showTitle(){
   b.push({label:'Settings',fn:()=>settings(showTitle)});
   panel({title:'The Call in the Woods',cls:'title',extra:c=>{
     const art=document.createElement('div'); art.className='title-art';
-    const face=document.createElement('canvas'); face.className='title-art-canvas'; face.width=192; face.height=112; face.setAttribute('role','img'); face.setAttribute('aria-label','A pixelated Goatman skull in the static');
+    const face=document.createElement('canvas'); face.className='title-art-canvas'; face.width=192; face.height=112; face.setAttribute('role','img'); face.setAttribute('aria-label',tr('A pixelated Goatman skull in the static'));
     art.appendChild(face); c.appendChild(art);
   },lines:['If you hear someone call your name in the woods, don’t answer.','A horror game with jump scares. Headphones recommended.'],buttons:b});
   const face=$('.title-art-canvas'), g=face.getContext('2d');
@@ -283,6 +283,21 @@ function howTo(back){
 function settings(back){
   panel({title:'Settings',lines:['Easy mode: it is slower and hears less. Your battery and breath last longer.'],extra:c=>{
     const controls=document.createElement('div'); controls.className='volume-controls';
+    const languageRow=document.createElement('label'); languageRow.className='volume-row language-row';
+    const languageName=document.createElement('span'); languageName.textContent=tr('Language');
+    const language=document.createElement('select'); language.className='language-select'; language.setAttribute('aria-label',tr('Language'));
+    for(const [value,label] of [['en','English'],['vi','Tiếng Việt']]){
+      const option=document.createElement('option'); option.value=value; option.textContent=tr(label); language.appendChild(option);
+    }
+    language.value=progress.language;
+    language.addEventListener('change',()=>{
+      progress.language=language.value;
+      setGameLanguage(progress.language);
+      persist();
+      applyLanguage();
+      settings(back);
+    });
+    languageRow.append(languageName,language); controls.appendChild(languageRow);
     const options=[
       ['master','Master volume'],
       ['effects','Effects'],
@@ -291,9 +306,9 @@ function settings(back){
     ];
     for(const [key,label] of options){
       const row=document.createElement('label'); row.className='volume-row';
-      const name=document.createElement('span'); name.textContent=label;
+      const name=document.createElement('span'); name.textContent=tr(label);
       const range=document.createElement('input'); range.type='range'; range.min='0'; range.max='100'; range.step='1';
-      range.value=progress.volumes[key]; range.setAttribute('aria-label',label);
+      range.value=progress.volumes[key]; range.setAttribute('aria-label',tr(label));
       const output=document.createElement('output'); output.textContent=`${range.value}%`;
       range.addEventListener('input',()=>{
         const value=volumePercent(range.value);
@@ -400,7 +415,7 @@ function ending(kind,mins){
 
 /* HUD */
 const hudCache={};
-function setT(id,v){ if(hudCache[id]!==v){ hudCache[id]=v; $(id).textContent=v; } }
+function setT(id,v){ v=tr(v); if(hudCache[id]!==v){ hudCache[id]=v; $(id).textContent=v; } }
 function setW(id,v){ $(id).style.width=clamp(v,0,100)+'%'; }
 function updateHUD(){
   const p=L.p;
@@ -433,5 +448,16 @@ function frame(now){
   else if(portrait) drawPortrait(portrait.canvas,portrait.v,portrait.lit);
   requestAnimationFrame(frame);
 }
+function applyLanguage(){
+  progress.language=progress.language==='vi'?'vi':'en';
+  setGameLanguage(progress.language);
+  document.documentElement.lang=progress.language;
+  document.title=tr('The Call in the Woods');
+  document.querySelectorAll('[data-i18n]').forEach(node=>{ node.textContent=tr(node.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-aria]').forEach(node=>{ node.setAttribute('aria-label',tr(node.dataset.i18nAria)); });
+  $('#bMute').textContent=tr(muted?'Sound: off':'Sound: on');
+  for(const id of Object.keys(hudCache)) delete hudCache[id];
+  if(L) updateHUD();
+}
 SaveSystem.configure({capture:captureCheckpoint,apply:applyCheckpoint,isSafe:checkpointIsSafe});
-applyFx(); showTitle(); requestAnimationFrame(frame);
+applyLanguage(); applyFx(); showTitle(); requestAnimationFrame(frame);
