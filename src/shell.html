@@ -15,6 +15,7 @@ body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--body);display:fle
 .playing .hud{display:block}
 #hTop{left:10px;top:8px}
 #hChap{color:var(--dim)} #hGoal{font-weight:600;font-size:15px;color:var(--lamp)}
+#hSideQuest{color:#8fbdad;font-size:11px}
 #hDanger{color:#ff7b6e;letter-spacing:.04em}
 #hBars{right:10px;top:8px;width:170px}
 .row{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:6px}
@@ -836,7 +837,7 @@ body.title-screen #view{border-color:transparent;outline:0;box-shadow:none}
 <div id="wrap">
   <div id="view">
     <canvas id="screen" width="288" height="168" aria-label="Game screen"></canvas>
-    <div id="hTop" class="hud"><div id="hChap"></div><div id="hGoal"></div><div id="hDanger"></div><div id="hTape"></div></div>
+    <div id="hTop" class="hud"><div id="hChap"></div><div id="hGoal"></div><div id="hSideQuest"></div><div id="hDanger"></div><div id="hTape"></div></div>
     <div id="hBars" class="hud"><div class="row">Battery<div class="track"><i id="fBat"></i></div></div><div class="row">Stamina<div class="track"><i id="fSta"></i></div></div><div class="row">Breath<div class="track"><i id="fBre"></i></div></div><div id="hStones"></div></div>
     <div id="caption" class="toast" aria-live="polite" hidden></div>
     <div id="msg" class="toast" aria-live="polite" hidden></div>

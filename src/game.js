@@ -34,7 +34,12 @@ function newLevel(ci,cp){
   const items=cp?cp.items.map(i=>({...i})):spread(map,C.need,r,[map.start,map.exit],11).map(p=>({x:p.x,y:p.y,got:false}));
   const bats=cp?cp.bats.map(i=>({...i})):spread(map,C.batteries,r,[map.start,...items],6).map(p=>({x:p.x,y:p.y,got:false}));
   const rocks=cp?cp.rocks.map(i=>({...i})):spread(map,C.stones,r,[map.start,...items,...bats],5).map(p=>({x:p.x,y:p.y,got:false}));
+  const side=C.sideQuest;
+  const sideCharacter=side?(cp&&cp.sideCharacter?{...cp.sideCharacter}:spread(map,1,r,[map.start,map.exit,...items],7)[0]):null;
+  const sideItems=side?(cp&&cp.sideItems?cp.sideItems.map(i=>({...i})):spread(map,side.need,r,[map.start,map.exit,...items,...bats,...rocks,sideCharacter],10).map(p=>({x:p.x,y:p.y,got:false}))):[];
+  const sideQuest=side?(cp&&cp.sideQuest?{...cp.sideQuest}:{accepted:false,turnedIn:false}):null;
   L={ ci,C,map,items,bats,rocks, got:items.filter(i=>i.got).length, escape:false, time:cp?cp.time:0,
+    sideCharacter,sideItems,sideQuest,
     p:{x:map.start.x*T+8,y:map.start.y*T+8,ang:-.6,battery:100,light:true,stamina:100,stones:cp?cp.stonesHeld:1,breath:100,hidden:null,holding:false,gasp:0,tired:false,stepT:0,moving:false},
     m:null, noises:[], thrown:null, vy:[], vyDone:cp?cp.vyDone:false, vySpawned:false, follower:null, grace:C.grace*(progress.easy?1.5:1), lureT:rnd(14,24), ev:null, evT:rnd(20,30), staticT:0, songT:rnd(8,14), heartT:0, cricketT:1, caption:null, msg:null, decoyEyes:null, eyeT:12 };
   if(cp&&cp.at){ L.p.x=cp.at.x; L.p.y=cp.at.y; L.grace=7; }
@@ -43,7 +48,7 @@ function newLevel(ci,cp){
   if(L.got>=C.need) completeCollection(true);
 }
 function checkpoint(){
-  L.cp={ items:L.items.map(i=>({...i})), bats:L.bats.map(i=>({...i})), rocks:L.rocks.map(i=>({...i})), time:L.time, stonesHeld:L.p.stones, vyDone:L.vyDone, chose:L.chose, at:{x:L.p.x,y:L.p.y} };
+  L.cp={ items:L.items.map(i=>({...i})), bats:L.bats.map(i=>({...i})), rocks:L.rocks.map(i=>({...i})), sideItems:L.sideItems.map(i=>({...i})), sideCharacter:L.sideCharacter?{...L.sideCharacter}:null, sideQuest:L.sideQuest?{...L.sideQuest}:null, time:L.time, stonesHeld:L.p.stones, vyDone:L.vyDone, chose:L.chose, at:{x:L.p.x,y:L.p.y} };
 }
 function farTile(from,minPx){
   const pool=L.map.open.filter(o=>Math.hypot(o.x*T+8-from.x,o.y*T+8-from.y)>=minPx);
@@ -141,6 +146,14 @@ function nearInteract(){
   const p=L.p;
   if(p.hidden) return {type:'unhide',label:'Exit hiding'};
   for(const it of L.items) if(!it.got&&Math.hypot(it.x*T+8-p.x,it.y*T+8-p.y)<17) return {type:'item',it,label:'Pick up '+L.C.item};
+  if(L.sideQuest&&L.sideQuest.accepted&&!L.sideQuest.turnedIn){
+    for(const it of L.sideItems) if(!it.got&&Math.hypot(it.x*T+8-p.x,it.y*T+8-p.y)<17) return {type:'sideItem',it,label:'Pick up '+L.C.sideQuest.item};
+  }
+  if(L.sideCharacter&&!L.sideCharacter.gone&&dist({x:L.sideCharacter.x*T+8,y:L.sideCharacter.y*T+8},p)<24){
+    const collected=L.sideItems.filter(i=>i.got).length, need=L.C.sideQuest.need;
+    const label=!L.sideQuest.accepted?'Talk to '+L.C.sideQuest.giver:collected>=need?'Return items to '+L.C.sideQuest.giver:'Check in with '+L.C.sideQuest.giver;
+    return {type:'sideCharacter',label};
+  }
   for(const v of L.vy) if(!v.gone&&dist(v,p)<24) return {type:'vy',v,label:'Talk to "Vy"'};
   let best=null,bd=17;
   const tx=Math.floor(p.x/T), ty=Math.floor(p.y/T);
@@ -168,6 +181,36 @@ function doInteract(){
       checkpoint();
     }
     if(!L.vySpawned&&!L.vyDone&&L.C.vy&&!L.C.finale&&L.got>=Math.min(L.C.vy,L.C.need-1)) spawnVy();
+  } else if(a.type==='sideItem'){
+    a.it.got=true; Snd.pickup(); shake=.12;
+    const got=L.sideItems.filter(i=>i.got).length, quest=L.C.sideQuest;
+    say(`${quest.item}: ${got}/${quest.need}`,3);
+    if(got===quest.need){
+      caption(quest.scare,3.8);
+      const level=L;
+      setTimeout(()=>{ if(L===level&&mode==='play'&&!L.ev) triggerEvent('figure'); },900);
+      Snd.reverse(.12);
+    }
+    checkpoint();
+  } else if(a.type==='sideCharacter'){
+    const quest=L.C.sideQuest, got=L.sideItems.filter(i=>i.got).length;
+    if(!L.sideQuest.accepted){
+      L.sideQuest.accepted=true;
+      say(`${quest.giver}: ${quest.intro}`,6);
+      caption(`SIDE QUEST: ${quest.title}`,3.5);
+      const level=L;
+      setTimeout(()=>{ if(L===level&&mode==='play'&&!L.ev) triggerEvent('figure'); },2200);
+      checkpoint();
+    }else if(got>=quest.need){
+      L.sideQuest.turnedIn=true; L.sideCharacter.gone=true;
+      const reward=[];
+      if(quest.reward.battery){ p.battery=Math.min(100,p.battery+quest.reward.battery); reward.push(`+${quest.reward.battery}% flashlight`); }
+      if(quest.reward.stones){ const gained=Math.min(quest.reward.stones,5-p.stones); p.stones+=gained; if(gained) reward.push(`+${gained} rocks`); }
+      say(`${quest.giver}: “Thank you. Take this.”${reward.length?` ${reward.join(', ')}.`:''} Side quest complete.`,5);
+      Snd.pickup(); checkpoint();
+    }else{
+      say(`${quest.giver}: Bring back ${quest.need} ${quest.item}. (${got}/${quest.need})`,4);
+    }
   } else if(a.type==='vy') talkVy(a.v);
 }
 function completeCollection(restoring){

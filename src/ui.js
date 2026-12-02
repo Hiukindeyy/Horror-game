@@ -277,6 +277,11 @@ function updateHUD(){
   setT('#hChap',`Chapter ${L.ci+1}: ${L.C.name}`);
   setT('#hTape',tapeStamp(L.time));
   const goal=L.escape?L.C.exit:(L.C.finale&&L.got>=L.C.need)?'Find the real Vy':`${L.C.items}: ${L.got}/${L.C.need}`; setT('#hGoal',goal[0].toUpperCase()+goal.slice(1));
+  if(L.C.sideQuest){
+    const quest=L.C.sideQuest, got=L.sideItems.filter(i=>i.got).length;
+    const status=L.sideQuest.turnedIn?'COMPLETE':!L.sideQuest.accepted?`Find ${quest.giver}`:got>=quest.need?`Return to ${quest.giver}`:`${quest.item}: ${got}/${quest.need}`;
+    setT('#hSideQuest',`Optional — ${quest.title}: ${status}`);
+  }else setT('#hSideQuest','');
   setT('#hDanger',`Danger ${'▮'.repeat(dangerLevel())}${'▯'.repeat(5-dangerLevel())}`);
   setW('#fBat',p.battery); setW('#fSta',p.stamina); setW('#fBre',p.breath);
   setT('#hStones',`Rocks: ${p.stones}`);

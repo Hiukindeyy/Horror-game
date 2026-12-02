@@ -34,6 +34,28 @@ function drawPerson(g,x,y,ang,walk,pal,s=1){
   if(up) R(g,pal.h,-4,-16,8,7); else { R(g,'#171019',-2+face*2,-13,1,2); R(g,'#171019',1+face*2,-13,1,2); }
   g.restore();
 }
+function drawQuestCharacter(g,x,y,ci){
+  const palettes=[
+    {c:'#33473a',d:'#1d2b24',h:'#4d503f',long:false},
+    {c:'#51414a',d:'#30252e',h:'#ae795e',long:true},
+    {c:'#354552',d:'#202b34',h:'#b5a285',long:false},
+    {c:'#4b493c',d:'#302f28',h:'#45352e',long:true},
+    {c:'#332832',d:'#1c171d',h:'#817566',long:true}
+  ];
+  const bob=Math.sin(clock*1.6)*.4, look=Math.sin(clock*.7)*.12;
+  drawPerson(g,x,y+bob,Math.PI/2+look,false,palettes[ci],1.15);
+  if(ci===0){
+    R(g,'#242a22',x-7,y-20,14,4); R(g,'#667055',x-5,y-23,10,3); R(g,'#d7c27e',x+5,y-10,3,5); R(g,'#ffe19a',x+6,y-9,2,2);
+  }else if(ci===1){
+    R(g,'#462c2b',x-5,y-21,10,4); R(g,'#b64f43',x-4,y-22,8,2); R(g,'#393037',x+5,y-9,4,4); R(g,'#d3b27a',x+6,y-8,2,2);
+  }else if(ci===2){
+    R(g,'#202a30',x-6,y-21,12,4); R(g,'#56626a',x-5,y-23,10,3); R(g,'#c2a65e',x-2,y-13,4,4); R(g,'#e1c277',x-1,y-12,2,2);
+  }else if(ci===3){
+    R(g,'#34392e',x-7,y-20,14,5); R(g,'#515344',x-5,y-23,10,4); R(g,'#784a38',x+5,y-8,4,6); R(g,'#b9a37b',x+6,y-7,2,2);
+  }else{
+    R(g,'#211821',x-7,y-20,14,6); R(g,'#40313b',x-5,y-23,10,4); R(g,'#bdb39b',x+5,y-11,4,5); R(g,'#ede3c4',x+6,y-10,2,2);
+  }
+}
 function drawPlayer(g,x,y,ang,walking){
   const face=Math.cos(ang)>.5?1:Math.cos(ang)<-.5?-1:0, up=Math.sin(ang)<-.7, step=walking&&Math.floor(clock*9)%2===0;
   g.save(); g.translate(Math.round(x),Math.round(y));
@@ -136,6 +158,11 @@ function drawItem(g,icon,x,y){
   if(icon==='fuse'){ R(g,'#c9ced6',x-6,y-3,3,6); R(g,'#c9ced6',x+3,y-3,3,6); R(g,'#ffd166',x-3,y-2,6,4); }
   if(icon==='key'){ R(g,'#d99a4e',x-6,y-3,6,6); R(g,'#2a1d10',x-4,y-1,2,2); R(g,'#d99a4e',x,y-1,7,2); R(g,'#d99a4e',x+4,y+1,2,3); }
   if(icon==='bell'){ R(g,'#e6edf5',x-3,y-6,6,3); R(g,'#e6edf5',x-5,y-3,10,6); R(g,'#aab6c6',x-6,y+3,12,2); R(g,'#e6edf5',x-1,y+5,2,2); }
+  if(icon==='flare'){ R(g,'#a92628',x-3,y-5,6,10); R(g,'#d94737',x-2,y-7,4,3); R(g,'#f1c374',x-1,y-8,2,2); R(g,'#67181d',x-2,y+4,4,2); }
+  if(icon==='reel'){ E(g,'#3c3030',x,y,6,6); E(g,'#b47a4e',x,y,4,4); E(g,'#211a1a',x,y,2,2); R(g,'#d0b58a',x+4,y-2,4,2); }
+  if(icon==='tags'){ R(g,'#9b8a68',x-5,y-4,9,7); R(g,'#d4c398',x-3,y-3,7,6); R(g,'#78674c',x+2,y+1,3,5); E(g,'#312c29',x,y-1,1,1); }
+  if(icon==='medicine'){ R(g,'#8e302b',x-4,y-4,8,9); R(g,'#d7d0bc',x-3,y-3,6,6); R(g,'#527159',x-2,y-6,4,3); R(g,'#b4312d',x-1,y-1,2,4); R(g,'#b4312d',x-2,y,4,2); }
+  if(icon==='charm'){ R(g,'#b7b9aa',x-1,y-6,2,3); E(g,'#d7d2bd',x,y,4,4); E(g,'#4e5960',x,y,2,2); R(g,'#a72a2a',x-1,y+4,2,3); }
 }
 
 function drawWorld(){
@@ -150,12 +177,14 @@ function drawWorld(){
   if(L.ci===0){ R(ctx,'#15151b',ex-14,ey-7,28,14); R(ctx,'#7a8899',ex-12,ey-9,24,12); R(ctx,'#2b3a4e',ex-8,ey-8,16,5); R(ctx,'#0b0b0f',ex-11,ey+3,6,5); R(ctx,'#0b0b0f',ex+5,ey+3,6,5); if(L.escape){ R(ctx,'#fff3b0',ex-14,ey-3,3,4); R(ctx,'#fff3b0',ex+11,ey-3,3,4);} }
   else { R(ctx,'#8b8f9c',ex-12,ey-14,5,22); R(ctx,'#8b8f9c',ex+7,ey-14,5,22); R(ctx,'#a9adb8',ex-13,ey-18,26,5); R(ctx,L.escape?'#9fffd0':'#1a1216',ex-7,ey-13,14,21); }
   for(const it of L.items) if(!it.got) drawItem(ctx,C.icon,it.x*T+8-cx,it.y*T+8-cy);
+  if(L.sideQuest&&L.sideQuest.accepted&&!L.sideQuest.turnedIn) for(const it of L.sideItems) if(!it.got) drawItem(ctx,C.sideQuest.icon,it.x*T+8-cx,it.y*T+8-cy);
   for(const b of L.bats) if(!b.got){ const x=b.x*T+8-cx,y=b.y*T+8-cy; R(ctx,'#101014',x-3,y-5,7,11); R(ctx,'#62d46b',x-2,y-3,5,7); R(ctx,'#e8e8e8',x-1,y-5,3,2); }
   for(const s of L.rocks) if(!s.got){ const x=s.x*T+8-cx,y=s.y*T+8-cy; E(ctx,'#101014',x,y+2,5,4); E(ctx,'#9aa0aa',x,y+1,4,3); }
   const actors=[];
   if(!p.hidden) actors.push({z:p.y,f:()=>{ E(ctx,'rgba(0,0,0,.4)',p.x-cx,p.y-cy+5,7,2.5); drawPlayer(ctx,p.x-cx,p.y-cy+1,p.ang,p.moving); }});
   for(const v of L.vy) if(!v.gone) actors.push({z:v.y,f:()=>{ const x=v.x-cx,y=v.y-cy; if(!v.tells.includes('shadow')) E(ctx,'rgba(0,0,0,.55)',x+4,y+6,9,3); drawPerson(ctx,x,y+1,Math.atan2(p.y-v.y,p.x-v.x),false,VY_PAL);
       if(!v.tells.includes('breath')&&(clock%2.2)<1){ const k=clock%2.2; ctx.globalAlpha=.55*(1-k); E(ctx,'#e8f2ff',x+6+k*7,y-12-k*5,1.5+k*3,1.5+k*2); ctx.globalAlpha=1; } }});
+  if(L.sideCharacter&&!L.sideCharacter.gone) actors.push({z:L.sideCharacter.y*T+8,f:()=>{ const x=L.sideCharacter.x*T+8-cx,y=L.sideCharacter.y*T+8-cy; E(ctx,'rgba(0,0,0,.55)',x,y+5,8,3); drawQuestCharacter(ctx,x,y+1,L.ci); if(!L.sideQuest.accepted){ R(ctx,'#e4c879',x-2,y-40,5,5); R(ctx,'#e4c879',x-1,y-33,3,2); } }});
   if(L.follower) actors.push({z:L.follower.y,f:()=>drawPerson(ctx,L.follower.x-cx,L.follower.y-cy+1,p.ang,p.moving,VY_PAL)});
   if(L.grace<=0) actors.push({z:m.y,f:()=>{ E(ctx,'rgba(0,0,0,.45)',m.x-cx,m.y-cy+5,9,3); drawGoat(ctx,m.x-cx,m.y-cy,m.ang,m.wait<=0&&m.stun<=0); }});
   actors.sort((a,b)=>a.z-b.z).forEach(a=>a.f());
@@ -181,6 +210,8 @@ function drawWorld(){
   }
   const hole=(x,y,rad,al)=>{ const g=dk.createRadialGradient(x,y,1,x,y,rad); g.addColorStop(0,`rgba(0,0,0,${al})`); g.addColorStop(1,'rgba(0,0,0,0)'); dk.fillStyle=g; dk.fillRect(x-rad,y-rad,rad*2,rad*2); };
   for(const it of L.items) if(!it.got) hole(it.x*T+8-cx,it.y*T+8-cy,16+Math.sin(clock*4)*3,.75);
+  if(L.sideQuest&&L.sideQuest.accepted&&!L.sideQuest.turnedIn) for(const it of L.sideItems) if(!it.got) hole(it.x*T+8-cx,it.y*T+8-cy,13+Math.sin(clock*4)*2,.65);
+  if(L.sideCharacter&&!L.sideCharacter.gone) hole(L.sideCharacter.x*T+8-cx,L.sideCharacter.y*T+8-cy-8,12,.45);
   for(const b of L.bats) if(!b.got) hole(b.x*T+8-cx,b.y*T+8-cy,9,.5);
   if(L.escape) hole(ex,ey,34,.9);
   // rọi trúng nó thì thấy cả thân trên, không bị cắt ngang bởi bóng cây
@@ -208,6 +239,11 @@ function drawWorld(){
     if(live.length&&(L.C.finale||!left.length)){ tgt=live.sort((a,b)=>dist(a,p)-dist(b,p))[0]; col='#ffffff'; } else tgt=left.sort((a,b)=>dist(a,p)-dist(b,p))[0];
     if(!L.C.finale) for(const v of live) arrow(v,'#ffffff',px,py,30); }
   if(tgt) arrow(tgt,col,px,py,24);
+  if(L.sideQuest&&!L.sideQuest.turnedIn){
+    const got=L.sideItems.filter(i=>i.got).length;
+    const sideTarget=L.sideQuest.accepted&&got>=L.C.sideQuest.need?L.sideCharacter:L.sideQuest.accepted?L.sideItems.filter(i=>!i.got).sort((a,b)=>dist(a,p)-dist(b,p))[0]:L.sideCharacter;
+    if(sideTarget) arrow({x:sideTarget.x*T+8,y:sideTarget.y*T+8},'#75d6b2',px,py,34);
+  }
   // viền đỏ khi bị đuổi
   const danger=m.state==='chase'?.5+.15*Math.sin(clock*12):L.grace>0?0:clamp(1-dist(m,p)/130,0,1)*.3;
   const vg=ctx.createRadialGradient(VW/2,VH/2,VH*.3,VW/2,VH/2,VW*.62); vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,`rgba(${danger>.02?150:0},0,0,${.35+danger})`); ctx.fillStyle=vg; ctx.fillRect(0,0,VW,VH);

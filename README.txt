@@ -1,5 +1,9 @@
 THE CALL IN THE WOODS - a retro pixel 2D horror game in 5 chapters
 
+Each expanded chapter has an optional side quest: find its stranded survivor,
+recover the requested items, and return for a small supply reward. Side quests
+also reveal extra story and can trigger a brief, non-lethal scare.
+
 Warning: jump scares, screen shake and glitch effects. You can tone down
 or turn off effects in Settings (Reduced scares / VHS effects).
 If the title menu is left untouched for 3 minutes, the Goatman appears and
@@ -10,7 +14,7 @@ No install needed. Headphones recommended.
 
 CONTROLS
   WASD / arrows : move          SHIFT : run (loud)      C : sneak
-  E : pick up, hide, talk       F : flashlight          Q : throw a rock
+  E : pick up, hide, talk, quest F : flashlight          Q : throw a rock
   SPACE : hold breath           J : journal             ESC : pause
   M : mute                      Mouse : aim the flashlight
 

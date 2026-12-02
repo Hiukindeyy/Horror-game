@@ -5,8 +5,9 @@ const T=16, VW=288, VH=168;
    speed: tốc độ tuần tra · chase: tốc độ rượt · sight: tầm nhìn · hear: độ thính
    notice: giây để nó nhận ra bạn · drain: pin tụt mỗi giây · grace: giây yên tĩnh đầu chương */
 const CHAPTERS=[
- { name:'The Old Bridge', item:'gas can', items:'gas cans', icon:'fuel', need:3, w:34,h:26, seed:11,
+ { name:'The Old Bridge', item:'gas can', items:'gas cans', icon:'fuel', need:3, w:44,h:34, seed:11,
    speed:30, chase:66, sight:76, hear:.75, notice:1.15, drain:.55, grace:25, batteries:5, stones:3, cabins:1, lure:false, vy:0,
+   sideQuest:{title:'The Last Call',giver:'Ranger Hale',item:'flare cartridges',icon:'flare',need:2,reward:{battery:28,stones:1},intro:'My radio died out by the creek. Bring back two flare cartridges before the fog swallows the bridge.',scare:'A flare burns red between the trees. No one is holding it.'},
    exit:'Get back to the car by the bridge',
    teach:['Move with WASD or the arrow keys. Hold SHIFT to run (very loud). Hold C to sneak.',
           'F turns the flashlight on or off. It helps you see, but it also helps IT see you.',
@@ -15,29 +16,33 @@ const CHAPTERS=[
           'Vy took her phone and went to find help. "Ten minutes," she joked. "If I don’t come back, feed Biscuit for me."',
           'It has been an hour. Find the 3 spare gas cans nearby, get the engine running... then go find Vy.'],
    outro:['The engine starts. The headlights sweep across the tree line.','Vy is standing there with her back to you. Then she walks straight into the woods.','You turn off the engine, grab your flashlight and follow.'] },
- { name:'The Whispering Woods', item:'map piece', items:'map pieces', icon:'map', need:4, w:40,h:30, seed:23,
+ { name:'The Whispering Woods', item:'map piece', items:'map pieces', icon:'map', need:4, w:50,h:38, seed:23,
    speed:35, chase:72, sight:86, hear:.9, notice:.95, drain:.7, grace:18, batteries:5, stones:4, cabins:2, lure:true, vy:0,
+   sideQuest:{title:'Lost Signal',giver:'Mara',item:'camera reels',icon:'reel',need:3,reward:{battery:35},intro:'I left my camera reels along the old trail. They caught something following us. Please find them.',scare:'The camera clicks by itself. Something is standing behind you.'},
    exit:'Reach the stone gate to the north',
    teach:['NEW: It can copy Vy’s voice to lure you closer. Don’t trust the calls.',
           'NEW: Press Q to throw a rock. It will go to check the noise.'],
    intro:['Every trail in these woods looks the same. Torn pieces of a map are pinned to the trees.',
           'Find all 4 pieces to learn the way to the camp up north.','Somewhere, Vy’s voice calls your name. Then it says it again, exactly the same way, beat for beat.'],
    outro:['The map leads to a summer camp that closed in 1998.','Someone has just carved into the gate: "IT CAN BORROW FACES."'] },
- { name:'The Abandoned Camp', item:'fuse', items:'fuses', icon:'fuse', need:5, w:44,h:32, seed:37,
+ { name:'The Abandoned Camp', item:'fuse', items:'fuses', icon:'fuse', need:5, w:54,h:40, seed:37,
    speed:39, chase:78, sight:94, hear:1.0, notice:.8, drain:.85, grace:14, batteries:5, stones:4, cabins:6, lure:true, vy:3,
+   sideQuest:{title:'The Last Shift',giver:'Guard Ellis',item:'dog tags',icon:'tags',need:3,reward:{stones:2,battery:15},intro:'The night guard hid his dog tags around the cabins. Bring them back. If you hear my voice outside, stay inside.',scare:'A cabin door slams shut. The guard is still standing beside you.'},
    exit:'Open the electric gate at the far end of camp',
    teach:['NEW: You may meet "Vy". She might be real. She might not.',
           'Check her breath in the cold air, her shadow, and her eyes under your light. Ask about shared memories. Press J for your journal.'],
    intro:['The camp gate has no power. You need 5 fuses to open it.','The night guard’s log reads: "Last night, TWO kids with the same name were standing at the door."'],
    outro:['The gate screeches and swings open.','The dirt road leads to a farm. It reeks of goat.'] },
- { name:'The Foggy Farm', item:'rusty key', items:'rusty keys', icon:'key', need:5, w:46,h:34, seed:51,
+ { name:'The Foggy Farm', item:'rusty key', items:'rusty keys', icon:'key', need:5, w:56,h:42, seed:51,
    speed:43, chase:84, sight:104, hear:1.12, notice:.65, drain:1.0, grace:10, batteries:4, stones:3, cabins:5, lure:true, vy:2, fog:true,
+   sideQuest:{title:'Medicine for the Cellar',giver:'An',item:'medicine bottles',icon:'medicine',need:3,reward:{battery:35},intro:'I hid medicine in the barn before it came. Please bring the bottles back. Something keeps knocking under the floor.',scare:'Three knocks answer from beneath the dirt.'},
    exit:'Open the cellar door under the barn',
    teach:['NEW: Fog weakens your flashlight, and batteries are harder to find.','The fake is getting harder to spot. It makes fewer mistakes.'],
    intro:['The cellar door under the barn has 5 locks. Something is knocking from below.','Three knocks, a pause, then two. That is how Vy always knocks on your door.'],
    outro:['The last lock drops to the floor.','Stone stairs lead deep underground. There is candlelight below.'] },
- { name:'The Lair', item:'silver bell', items:'silver bells', icon:'bell', need:6, w:48,h:36, seed:77,
+ { name:'The Lair', item:'silver bell', items:'silver bells', icon:'bell', need:6, w:58,h:44, seed:77,
    speed:47, chase:90, sight:112, hear:1.22, notice:.55, drain:1.1, grace:8, batteries:5, stones:4, cabins:4, lure:true, vy:1, cave:true, finale:true,
+   sideQuest:{title:'The Caretaker’s Vow',giver:'The Caretaker',item:'silver charms',icon:'charm',need:3,reward:{stones:2,battery:20},intro:'I cannot silence the bells with empty hands. Bring me the three charms hidden in these tunnels.',scare:'A bell rings right beside your ear. Nothing is there.'},
    exit:'Run for the cave entrance',
    teach:['FINAL CHAPTER: Collect all 6 silver bells and two "Vys" will appear. Only ONE is real.'],
    intro:['Long ago, people hung silver bells to keep it in this cave. Someone has taken them all down.','Gather all 6 bells. Then find Vy. Then run.'],
@@ -66,7 +71,7 @@ function makeMap(ci){
   const set=(x,y,c)=>{ if(inB(x,y)) g[y][x]=c; };
   const blob=(cx,cy,rx,ry,c)=>{ for(let j=-ry;j<=ry;j++)for(let i=-rx;i<=rx;i++) if((i/(rx+.4))**2+(j/(ry+.4))**2<=1) set(cx+i,cy+j,c); };
   // lưới các khoảng trống, xê dịch ngẫu nhiên
-  const cols=C.cave?5:4, rows=C.cave?4:4, nodes=[];
+  const cols=C.cave?5:Math.min(6,Math.max(4,Math.round(w/10))), rows=Math.min(5,Math.max(4,Math.round(h/9))), nodes=[];
   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
     nodes.push({i,j,x:Math.round(4+i*(w-9)/(cols-1)+(r()*3-1.5)), y:Math.round(4+j*(h-9)/(rows-1)+(r()*3-1.5))});
   }
