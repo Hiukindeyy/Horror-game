@@ -262,9 +262,15 @@ function continueCheckpoint(){
 }
 function deleteCheckpoint(){
   if(!SaveSystem.has()) return showTitle();
-  if(!window.confirm('Delete only the mid-chapter checkpoint? Unlocked chapters will remain.')) return;
-  SaveSystem.clear();
-  showTitle();
+  confirmCheckpointAction('Delete checkpoint?', 'Only the mid-chapter checkpoint will be erased. Unlocked chapters will remain.', 'Delete checkpoint', showTitle);
+}
+function confirmCheckpointAction(title,message,actionLabel,onConfirm){
+  stopTitleIdleEvent();
+  mode='panel';
+  panel({title,lines:[message],buttons:[
+    {label:actionLabel,fn:()=>{ SaveSystem.clear(); onConfirm(); }},
+    {label:'Cancel',back:true,fn:showTitle}
+  ]});
 }
 function chapterSelect(){
   const b=CHAPTERS.map((c,i)=>({label:i<=progress.unlocked?`${i+1}. ${c.name}  ·  ${'☠'.repeat(i+1)}`:`${i+1}. ??? (beat chapter ${i} to unlock)`,disabled:i>progress.unlocked,fn:()=>beginChapter(i,true)}));
@@ -307,7 +313,7 @@ function settings(back){
 }
 function applyFx(){ document.body.classList.toggle('crt',progress.fx!==false); }
 function beginChapter(i,confirmCheckpoint=false){
-  if(confirmCheckpoint&&SaveSystem.has()&&!window.confirm('Starting a new chapter will erase your current checkpoint. Continue?')) return;
+  if(confirmCheckpoint&&SaveSystem.has()) return confirmCheckpointAction('Start a new chapter?', 'Starting a new chapter will erase your current checkpoint. Unlocked chapters will remain.', 'Start chapter', ()=>beginChapter(i));
   SaveSystem.clear();
   initGameAudio(); stopGoatmanVoice(); GameAudio.setReducedScares(!!progress.soft);
   Promise.resolve(GameAudio.resume()).then(()=>GameAudio.swell(3));
