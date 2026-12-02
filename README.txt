@@ -4,6 +4,11 @@ Each expanded chapter has an optional side quest: find its stranded survivor,
 recover the requested items, and return for a small supply reward. Side quests
 also reveal extra story and can trigger a brief, non-lethal scare.
 
+The five chapters now have distinct locations and palettes: a rain-soaked
+river bridge, dense foggy woods, an abandoned tent camp, cornfields and a barn,
+and a crystal-lit cave. VHS grain, scanlines, and drifting weather effects
+reinforce the analog-horror look.
+
 Warning: jump scares, screen shake and glitch effects. You can tone down
 or turn off effects in Settings (Reduced scares / VHS effects).
 If the title menu is left untouched for 3 minutes, the Goatman appears and

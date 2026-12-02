@@ -120,7 +120,8 @@ function updatePlayer(dt){
   else p.stamina=Math.min(100,p.stamina+(p.moving?9:17)*dt);
   if(p.moving){
     const len=Math.hypot(ix,iy); ix/=len; iy/=len;
-    const sp=(run?102:sneak?31:p.tired?44:60)*dt;
+    const underfoot=tileAt(Math.floor(p.x/T),Math.floor(p.y/T));
+    const sp=(run?102:sneak?31:p.tired?44:60)*(underfoot==='F'?.72:1)*dt;
     const before={x:p.x,y:p.y};
     move(p,ix*sp,0,4); move(p,0,iy*sp,4);
     if(mouse.t<=0) p.ang+=angDiff(Math.atan2(iy,ix),p.ang)*Math.min(1,dt*12);
@@ -130,6 +131,7 @@ function updatePlayer(dt){
       if(p.stepT<=0){
         p.stepT=run?.24:sneak?.62:.4;
         if(under==='t'&&!sneak){ Snd.twig(); makeNoise(p.x,p.y,run?190:130); caption('*SNAP* — you stepped on a dry branch',1.6); }
+        else if(under==='F'){ if(!sneak) makeNoise(p.x,p.y,run?110:36); if(Math.random()<.14) caption('The corn rustles around you.',1.4); Snd.step(run?.15:.06); }
         else { Snd.step(run?.2:sneak?.025:.09); if(run) makeNoise(p.x,p.y,145); else if(!sneak) makeNoise(p.x,p.y,62); else makeNoise(p.x,p.y,15,true); }
       }
     }
