@@ -14,7 +14,7 @@ or turn off effects in Settings (Reduced scares / VHS effects).
 If the title menu is left untouched for 3 minutes, the Goatman appears and
 starts Chapter 1. Menu activity restarts the timer.
 
-HOW TO PLAY: unzip, then open the-call-in-the-woods.html in a web browser.
+HOW TO PLAY: unzip, then open `docs/index.html` in a web browser.
 No install needed. Headphones recommended.
 
 CONTROLS
@@ -26,6 +26,6 @@ CONTROLS
 Unlocked chapters are saved in your browser. Mid-chapter checkpoints are
 lost if you reload. Offline, fonts will look a little different.
 
-EDITING: change the files in src/ and run  bash build.sh
+EDITING: change the files in `src/` and run `bash build.sh` to rebuild.
 Difficulty settings are in the CHAPTERS table at the top of src/data.js.
 (Some code comments are still in Vietnamese.)

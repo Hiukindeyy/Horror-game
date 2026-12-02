@@ -216,7 +216,7 @@ function drawStoryScene(canvas,chapter){
     }else{
       ctx.fillStyle='#060709'; ctx.fillRect(0,0,320,180);
       pendingOldBridgeCanvases.add(canvas);
-      if(loadImage) oldBridgeSceneImage.src='old-bridge-320x180.png';
+      if(loadImage) oldBridgeSceneImage.src=__BRIDGE_IMG__;
     }
     return;
   }

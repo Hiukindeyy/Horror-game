@@ -27,6 +27,13 @@ function tuning(){
   };
 }
 const dangerLevel=()=>L.escape?5:Math.min(4,1+Math.floor(L.got/L.C.need*4));
+function audioSurfaceForTile(tile){
+  if(tile==='~') return 'water';
+  if(tile==='=') return 'bridge';
+  if(['_','W','c','l','T'].includes(tile)) return 'wood';
+  if([':', '#','x','X'].includes(tile)) return 'gravel';
+  return 'grass';
+}
 
 /* ---------- tạo màn ---------- */
 function newLevel(ci,cp){
@@ -41,7 +48,7 @@ function newLevel(ci,cp){
   L={ ci,C,map,items,bats,rocks, got:items.filter(i=>i.got).length, escape:false, time:cp?cp.time:0,
     sideCharacter,sideItems,sideQuest,
     p:{x:map.start.x*T+8,y:map.start.y*T+8,ang:-.6,vx:0,vy:0,battery:100,light:true,stamina:100,stones:cp?cp.stonesHeld:1,breath:100,hidden:null,holding:false,gasp:0,tired:false,stepT:0,moving:false},
-    m:null, noises:[], thrown:null, vy:[], vyDone:cp?cp.vyDone:false, vySpawned:false, follower:null, grace:C.grace*(progress.easy?1.5:1), lureT:rnd(14,24), ev:null, evT:rnd(20,30), staticT:0, songT:rnd(8,14), heartT:0, cricketT:1, caption:null, msg:null, decoyEyes:null, eyeT:12 };
+    m:null, noises:[], thrown:null, vy:[], vyDone:cp?cp.vyDone:false, vySpawned:false, follower:null, grace:C.grace*(progress.easy?1.5:1), lureT:rnd(14,24), ev:null, evT:rnd(20,30), caption:null, msg:null, decoyEyes:null, eyeT:12 };
   if(cp&&cp.at){ L.p.x=cp.at.x; L.p.y=cp.at.y; L.grace=7; }
   spawnMonster(true);
   if(cp&&cp.chose){ L.chose=cp.chose; if(cp.chose!=='alone') L.follower={x:L.p.x,y:L.p.y,trail:[]}; }
@@ -106,10 +113,12 @@ function caption(text,t=3.2){ L.caption={text,t}; }
 function updatePlayer(dt){
   const p=L.p, t=tuning(), startX=p.x, startY=p.y;
   p.vx=0; p.vy=0;
-  if(p.light){ p.battery=Math.max(0,p.battery-t.drain*dt); if(p.battery<=0){ p.light=false; say('Battery dead! Find a spare.'); Snd.click(); } }
+  if(p.light){ p.battery=Math.max(0,p.battery-t.drain*dt); if(p.battery<=0){ p.light=false; say('Battery dead! Find a spare.'); GameAudio.flashlight(false); } }
   if(p.gasp>0) p.gasp-=dt;
-  p.holding=!!keys.breath&&p.gasp<=0&&p.breath>0;
-  if(p.holding){ p.breath-=(progress.easy?11:16)*dt; if(p.breath<=0){ p.breath=0; p.holding=false; p.gasp=2.2; Snd.gasp(); say('You gasp for air!'); makeNoise(p.x,p.y,120); } }
+  const holding=!!keys.breath&&p.gasp<=0&&p.breath>0;
+  if(p.holding!==holding) GameAudio.holdBreath(holding);
+  p.holding=holding;
+  if(p.holding){ p.breath-=(progress.easy?11:16)*dt; if(p.breath<=0){ p.breath=0; p.holding=false; GameAudio.holdBreath(false); p.gasp=2.2; say('You gasp for air!'); makeNoise(p.x,p.y,120); } }
   else p.breath=Math.min(100,p.breath+22*dt);
   let ix=(keys.right?1:0)-(keys.left?1:0), iy=(keys.down?1:0)-(keys.up?1:0);
   if(p.hidden){ p.moving=false; p.stamina=Math.min(100,p.stamina+16*dt); return; }
@@ -117,7 +126,7 @@ function updatePlayer(dt){
   const sneak=keys.sneak||p.holding;
   if(p.tired&&p.stamina>35) p.tired=false;
   const run=keys.run&&!sneak&&p.moving&&!p.tired;
-  if(run){ p.stamina-=24*dt; if(p.stamina<=0){ p.stamina=0; p.tired=true; say('Out of breath...'); Snd.gasp(); makeNoise(p.x,p.y,70); } }
+  if(run){ p.stamina-=24*dt; if(p.stamina<=0){ p.stamina=0; p.tired=true; say('Out of breath...'); makeNoise(p.x,p.y,70); } }
   else p.stamina=Math.min(100,p.stamina+(p.moving?9:17)*dt);
   if(p.moving){
     const len=Math.hypot(ix,iy); ix/=len; iy/=len;
@@ -131,17 +140,19 @@ function updatePlayer(dt){
       const under=tileAt(Math.floor(p.x/T),Math.floor(p.y/T));
       if(p.stepT<=0){
         p.stepT=run?.24:sneak?.62:.4;
-        if(under==='t'&&!sneak){ Snd.twig(); makeNoise(p.x,p.y,run?190:130); caption('*SNAP* — you stepped on a dry branch',1.6); }
-        else if(under==='F'){ if(!sneak) makeNoise(p.x,p.y,run?110:36); if(Math.random()<.14) caption('The corn rustles around you.',1.4); Snd.step(run?.15:.06); }
-        else { Snd.step(run?.2:sneak?.025:.09); if(run) makeNoise(p.x,p.y,145); else if(!sneak) makeNoise(p.x,p.y,62); else makeNoise(p.x,p.y,15,true); }
+        let noiseRadius;
+        if(under==='t'&&!sneak){ noiseRadius=run?190:130; GameAudio.branchSnap(0,noiseRadius/190); makeNoise(p.x,p.y,noiseRadius); caption('*SNAP* — you stepped on a dry branch',1.6); }
+        else if(under==='F'){ noiseRadius=sneak?15:run?110:36; if(!sneak) makeNoise(p.x,p.y,noiseRadius); if(Math.random()<.14) caption('The corn rustles around you.',1.4); }
+        else { noiseRadius=run?145:sneak?15:62; makeNoise(p.x,p.y,noiseRadius,sneak); }
+        GameAudio.footstep(audioSurfaceForTile(under),sneak?'sneak':run?'run':'walk',0,clamp(noiseRadius/190,0,1));
       }
     }
   }
   if(dt>0){ p.vx=(p.x-startX)/dt; p.vy=(p.y-startY)/dt; }
   if(mouse.t>0){ mouse.t-=dt; const cam=camera(); p.ang=Math.atan2(mouse.y+cam.y-p.y,mouse.x+cam.x-p.x); }
   // tự nhặt pin và đá
-  for(const b of L.bats) if(!b.got&&Math.hypot(b.x*T+8-p.x,b.y*T+8-p.y)<11){ b.got=true; p.battery=Math.min(100,p.battery+45); Snd.click(); say('+ Battery (flashlight recharged)'); }
-  for(const s of L.rocks) if(!s.got&&p.stones<5&&Math.hypot(s.x*T+8-p.x,s.y*T+8-p.y)<11){ s.got=true; p.stones++; Snd.click(); say('+ Rock (Q to throw)'); }
+  for(const b of L.bats) if(!b.got&&Math.hypot(b.x*T+8-p.x,b.y*T+8-p.y)<11){ b.got=true; p.battery=Math.min(100,p.battery+45); GameAudio.rustle(); say('+ Battery (flashlight recharged)'); }
+  for(const s of L.rocks) if(!s.got&&p.stones<5&&Math.hypot(s.x*T+8-p.x,s.y*T+8-p.y)<11){ s.got=true; p.stones++; GameAudio.rustle(); say('+ Rock (Q to throw)'); }
   // tới lối thoát
   if(L.escape&&Math.hypot(L.map.exit.x*T+8-p.x,L.map.exit.y*T+8-p.y)<14) winChapter();
 }
@@ -168,32 +179,32 @@ function doInteract(){
   if(mode!=='play') return; const a=nearInteract(); if(!a) return; const p=L.p, m=L.m;
   if(a.type==='hide'){
     m.sawHide=m.state==='chase'&&m.lost<.15&&dist(m,p)<95;
-    p.hidden={x:a.x,y:a.y,c:a.c,fromX:p.x,fromY:p.y}; p.x=a.x; p.y=a.y; p.lightBefore=p.light; p.light=false; Snd.hide();
+    p.hidden={x:a.x,y:a.y,c:a.c,fromX:p.x,fromY:p.y}; p.x=a.x; p.y=a.y; p.lightBefore=p.light; p.light=false; GameAudio.hide();
     say(m.sawHide?'It SAW you go in!':'Hidden. Hold SPACE to hold your breath when it’s close.');
-  } else if(a.type==='unhide'){ p.x=p.hidden.fromX; p.y=p.hidden.fromY; p.hidden=null; p.light=p.lightBefore&&p.battery>0; Snd.hide(); }
+  } else if(a.type==='unhide'){ p.x=p.hidden.fromX; p.y=p.hidden.fromY; p.hidden=null; p.light=p.lightBefore&&p.battery>0; GameAudio.rustle(); }
   else if(a.type==='item'){
-    a.it.got=true; L.got++; Snd.pickup(); shake=.25;
+    a.it.got=true; L.got++; GameAudio.rustle(); shake=.25;
     // mỗi món đồ đánh thức một chuyện lạ
     setTimeout(()=>{ if(L&&mode==='play'&&!L.ev) triggerEvent(['tape','whisper','figure',progress.soft?'whisper':'face'][(L.got-1+L.ci)%4]); },1400);
     if(L.got>=L.C.need) completeCollection(false);
     else {
       say(`${L.C.items[0].toUpperCase()+L.C.items.slice(1)}: ${L.got}/${L.C.need}. It’s getting more aggressive...`,4);
       if(L.got===1) L.grace=Math.min(L.grace,3);
-      Snd.bleat(.3,clamp((L.m.x-p.x)/200,-1,1));
+      playGoatmanVoice();
       // từ món thứ hai, nó được kéo về gần khu vực bạn
       if(L.got>=2&&dist(m,p)>260&&m.state!=='chase'){ const s=farTile(p,170); const near=L.map.open.filter(o=>{const d=Math.hypot(o.x*T-p.x,o.y*T-p.y); return d>150&&d<230;}); const q=near.length?near[Math.random()*near.length|0]:s; m.x=q.x*T+8; m.y=q.y*T+8; m.path=[]; m.state='roam'; }
       checkpoint();
     }
     if(!L.vySpawned&&!L.vyDone&&L.C.vy&&!L.C.finale&&L.got>=Math.min(L.C.vy,L.C.need-1)) spawnVy();
   } else if(a.type==='sideItem'){
-    a.it.got=true; Snd.pickup(); shake=.12;
+    a.it.got=true; GameAudio.rustle(); shake=.12;
     const got=L.sideItems.filter(i=>i.got).length, quest=L.C.sideQuest;
     say(`${quest.item}: ${got}/${quest.need}`,3);
     if(got===quest.need){
       caption(quest.scare,3.8);
       const level=L;
       setTimeout(()=>{ if(L===level&&mode==='play'&&!L.ev) triggerEvent('figure'); },900);
-      Snd.reverse(.12);
+      GameAudio.creak(0,.12);
     }
     checkpoint();
   } else if(a.type==='sideCharacter'){
@@ -211,7 +222,7 @@ function doInteract(){
       if(quest.reward.battery){ p.battery=Math.min(100,p.battery+quest.reward.battery); reward.push(`+${quest.reward.battery}% flashlight`); }
       if(quest.reward.stones){ const gained=Math.min(quest.reward.stones,5-p.stones); p.stones+=gained; if(gained) reward.push(`+${gained} rocks`); }
       say(`${quest.giver}: “Thank you. Take this.”${reward.length?` ${reward.join(', ')}.`:''} Side quest complete.`,5);
-      Snd.pickup(); checkpoint();
+      GameAudio.rustle(); checkpoint();
     }else{
       say(`${quest.giver}: Bring back ${quest.need} ${quest.item}. (${got}/${quest.need})`,4);
     }
@@ -220,7 +231,7 @@ function doInteract(){
 function completeCollection(restoring){
   if(L.C.finale&&!L.vyDone){ spawnFinalVy(); say('All 6 bells. TWO voices that sound like Vy are calling. Follow the white arrow.',7); }
   else { startEscape(); }
-  if(!restoring){ checkpoint(); Snd.bleat(.55,0); }
+  if(!restoring){ checkpoint(); playGoatmanVoice(); }
 }
 function startEscape(){
   L.escape=true; L.grace=0; say(`${L.C.exit.toUpperCase()}! It knows you’re trying to escape.`,6); shake=.6; L.pingT=1.5;
@@ -231,12 +242,13 @@ function throwStone(){
   if(p.stones<=0){ say('You’re out of rocks.',2); return; }
   if(L.thrown) return;
   p.stones--; const len=castRay(p.x,p.y,p.ang,105)-12;
-  L.thrown={x0:p.x,y0:p.y,x1:p.x+Math.cos(p.ang)*Math.max(8,len),y1:p.y+Math.sin(p.ang)*Math.max(8,len),t:0}; Snd.step(.1);
+  const x1=p.x+Math.cos(p.ang)*Math.max(8,len), y1=p.y+Math.sin(p.ang)*Math.max(8,len), pan=clamp((x1-p.x)/120,-1,1);
+  L.thrown={x0:p.x,y0:p.y,x1,y1,t:0}; GameAudio.rockThrow(pan);
 }
 function toggleLight(){
   if(mode!=='play'||L.p.hidden) return; const p=L.p;
   if(!p.light&&p.battery<=0){ say('The flashlight is dead.',2); return; }
-  p.light=!p.light; Snd.click(); makeNoise(p.x,p.y,24,true);
+  p.light=!p.light; GameAudio.flashlight(p.light); makeNoise(p.x,p.y,24,true);
 }
 
 /* ---------- GOATMAN ---------- */
@@ -306,12 +318,12 @@ function follow(dt,speed){
   if(d<=s){ m.x=n.x; m.y=n.y; m.path.shift(); } else { m.x+=dx/d*s; m.y+=dy/d*s; }
   if(d>.5) m.ang+=angDiff(Math.atan2(dy,dx),m.ang)*Math.min(1,dt*9);
   m.stepT-=dt;
-  if(m.stepT<=0){ m.stepT=clamp(17/speed,.18,.55); const dd=dist(m,L.p); if(dd<230){ const v=.34*(1-dd/230); Snd.hoof(v,clamp((m.x-L.p.x)/130,-1,1)); if(dd<190) L.noises.push({x:m.x,y:m.y,r:13,t:0,beast:true}); } }
+  if(m.stepT<=0){ m.stepT=clamp(17/speed,.18,.55); const dd=dist(m,L.p); if(dd<230){ const v=.34*(1-dd/230), pan=clamp((m.x-L.p.x)/130,-1,1); GameAudio.footstep(audioSurfaceForTile(tileAt(Math.floor(m.x/T),Math.floor(m.y/T))),'walk',pan,v); if(dd<190) L.noises.push({x:m.x,y:m.y,r:13,t:0,beast:true}); } }
   return !m.path.length;
 }
 function beginChase(){
   const m=L.m; if(m.state==='chase') return;
-  m.state='chase'; m.lost=0; m.lastSeen={x:L.p.x,y:L.p.y}; m.target={x:L.p.x,y:L.p.y}; m.repath=0; m.notice=1; Snd.spotted(); shake=.35; caption('IT SEES YOU. RUN!',2);
+  m.state='chase'; m.lost=0; m.lastSeen={x:L.p.x,y:L.p.y}; m.target={x:L.p.x,y:L.p.y}; m.repath=0; m.notice=1; shake=.35; caption('IT SEES YOU. RUN!',2);
 }
 function updateMonster(dt){
   const m=L.m, p=L.p, t=tuning();
@@ -370,8 +382,8 @@ function updateLure(dt){
   L.lureT-=dt; if(L.lureT>0) return;
   L.lureT=rnd(19,34)-L.got*1.6;
   const d=dist(L.m,L.p); if(d<60||L.p.hidden) return;
-  const line=LURES[Math.random()*LURES.length|0], pan=clamp((L.m.x-L.p.x)/140,-1,1);
-  Snd.call(clamp(.22*(1-d/600),.05,.2),pan); Snd.speak(line);
+  const line=LURES[Math.random()*LURES.length|0];
+  playGoatmanVoice();
   caption(`"Vy’s" voice from ${direction(L.m)}: ${line}`,4.2);
   L.noises.push({x:L.m.x,y:L.m.y,r:26,t:0,voice:true});
 }
@@ -388,7 +400,7 @@ function vySpot(minD,maxD,other){
 }
 function spawnVy(){
   L.vySpawned=true; const v=makeVy(Math.random()<.4, L.ci===2?3:2, vySpot(90,200)); L.vy=[v];
-  setTimeout(()=>{ if(L&&mode==='play') { say('Someone is waiting in the woods... (follow the white arrow)',5); Snd.call(.14,clamp((v.x-L.p.x)/140,-1,1)); } },3800);
+  setTimeout(()=>{ if(L&&mode==='play') { say('Someone is waiting in the woods... (follow the white arrow)',5); if(!v.real) playGoatmanVoice(v); } },3800);
 }
 function spawnFinalVy(){
   L.vySpawned=true; const a=makeVy(true,0,vySpot(110,320)); const b=makeVy(false,1,vySpot(110,360,a));
@@ -396,7 +408,7 @@ function spawnFinalVy(){
 }
 function vyTransform(v,msg){
   v.gone=true; const m=L.m; m.x=v.x; m.y=v.y; m.path=[]; m.stun=progress.easy?3.2:2.2; L.grace=0; m.state='chase'; m.lastSeen={x:L.p.x,y:L.p.y}; m.target={x:L.p.x,y:L.p.y}; m.lost=0; m.sawHide=false;
-  Snd.scare(progress.soft); shake=.8; if(!progress.soft) flash=.35; say(msg,4.5);
+  GameAudio.jumpScare(1); playGoatmanVoice(); shake=.8; if(!progress.soft) flash=.35; say(msg,4.5);
 }
 
 /* ---------- vòng cập nhật ---------- */
@@ -407,19 +419,15 @@ function update(dt){
   updateLure(dt);
   updateEvents(dt);
   const p=L.p, m=L.m;
-  if(L.thrown){ const s=L.thrown; s.t+=dt*2.6; if(s.t>=1){ const d=Math.hypot(s.x1-p.x,s.y1-p.y); Snd.throwHit(clamp(.4*(1-d/300),.08,.4),clamp((s.x1-p.x)/120,-1,1));
+  if(L.thrown){ const s=L.thrown; s.t+=dt*2.6; if(s.t>=1){ const d=Math.hypot(s.x1-p.x,s.y1-p.y), gain=clamp(.4*(1-d/300),.08,.4), pan=clamp((s.x1-p.x)/120,-1,1); GameAudio.rockImpact(audioSurfaceForTile(tileAt(Math.floor(s.x1/T),Math.floor(s.y1/T))),pan,gain);
     if(m.state==='chase'&&m.lost>1) startSearch({x:s.x1,y:s.y1},3.5);
     makeNoise(s.x1,s.y1,230); L.thrown=null; } }
   if(L.follower){ const f=L.follower; f.trail.push({x:p.x,y:p.y}); if(f.trail.length>26){ const q=f.trail.shift(); f.x=q.x; f.y=q.y; } }
-  if(L.escape){ L.pingT-=dt; if(L.pingT<=0){ L.pingT=progress.easy?13:Math.max(6.5,11-L.ci); if(m.state!=='chase'&&!p.hidden){ m.state='investigate'; m.target={x:p.x,y:p.y}; m.path=findPath(m,m.target); Snd.bleat(.35,clamp((m.x-p.x)/150,-1,1)); caption('A goat bellows... it’s tracking you.',2.5); } } }
+  if(L.escape){ L.pingT-=dt; if(L.pingT<=0){ L.pingT=progress.easy?13:Math.max(6.5,11-L.ci); if(m.state!=='chase'&&!p.hidden){ m.state='investigate'; m.target={x:p.x,y:p.y}; m.path=findPath(m,m.target); playGoatmanVoice(); caption('A goat bellows... it’s tracking you.',2.5); } } }
   for(const n of L.noises) n.t+=dt; L.noises=L.noises.filter(n=>n.t<.9);
   if(L.msg){ L.msg.t-=dt; if(L.msg.t<=0) L.msg=null; }
   if(L.caption){ L.caption.t-=dt; if(L.caption.t<=0) L.caption=null; }
-  // tim đập, dế ngừng kêu khi nó ở gần
-  const d=dist(m,p), near=L.grace>0?0:clamp(1-(d-30)/170,0,1), chasing=m.state==='chase';
-  L.heartT-=dt; if((near>.08||chasing)&&L.heartT<=0){ L.heartT=chasing?.42:1.15-near*.6; Snd.heart(.14+near*.3); }
-  L.cricketT-=dt; if(L.cricketT<=0){ L.cricketT=rnd(.5,1.6); if(near<.25&&!chasing&&!L.C.cave) Snd.cricket(.018); }
-  Snd.ambience(.09+L.ci*.012,chasing?.11:L.escape?.065:(L.got/L.C.need)*.03+near*.03);
+  updateGameAudio();
   // đôi mắt ảo ở rìa bóng tối, dày hơn ở chương sau
   L.eyeT-=dt; if(L.eyeT<=0){ L.eyeT=rnd(11,24)-L.ci*1.5; const a=p.ang+rnd(1.2,2.4)*(Math.random()<.5?-1:1), r=rnd(62,100); const q={x:p.x+Math.cos(a)*r,y:p.y+Math.sin(a)*r}; if(los(p,q)&&!solidPx(q.x,q.y)) L.decoyEyes={...q,t:1.4}; }
   if(L.decoyEyes){ L.decoyEyes.t-=dt; const q=L.decoyEyes; if(q.t<=0||(p.light&&Math.abs(angDiff(Math.atan2(q.y-p.y,q.x-p.x),p.ang))<.45)) L.decoyEyes=null; }
