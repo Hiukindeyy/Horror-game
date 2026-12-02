@@ -3,11 +3,57 @@ const keys={}, mouse={x:0,y:0,t:0};
 let uiKey=null, portrait=null, scareT=0, scareReason='';
 let titleIdleTimer=0, titleScareTimer=0, titleFaceTimer=0, titleArtTimer=0, titleScareActive=false;
 let audioPrimed=false;
+let goatmanAudioReady=Promise.resolve(false), goatmanVoiceHandle=null, goatmanVoiceOrigin=null, goatmanVoiceRequest=0;
 const KEYMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ShiftLeft:'run',ShiftRight:'run',KeyC:'sneak',Space:'breath'};
-function clearKeys(){ for(const k in keys) keys[k]=false; document.querySelectorAll('#pad button,.quick-slot').forEach(b=>b.classList.remove('held')); }
+function initGameAudio(){
+  if(audioPrimed) return goatmanAudioReady;
+  audioPrimed=true;
+  GameAudio.init();
+  GameAudio.setReducedScares(!!progress.soft);
+  goatmanAudioReady=(async()=>await GameAudio.loadBuffer('goatman',GOATMAN_AUDIO_SOURCE))();
+  return goatmanAudioReady;
+}
+function stopGoatmanVoice(){
+  goatmanVoiceRequest++;
+  if(goatmanVoiceHandle) goatmanVoiceHandle.stop();
+  goatmanVoiceHandle=null; goatmanVoiceOrigin=null;
+}
+function playGoatmanVoice(origin=null){
+  if(!audioPrimed) return;
+  const request=++goatmanVoiceRequest;
+  if(goatmanVoiceHandle) goatmanVoiceHandle.stop();
+  goatmanVoiceHandle=null; goatmanVoiceOrigin=origin;
+  goatmanAudioReady.then(loaded=>{
+    if(!loaded||request!==goatmanVoiceRequest||!L||!L.p) return;
+    const source=goatmanVoiceOrigin||L.m;
+    if(!source) return;
+    const pos=GameAudio.spatial(source.x-L.p.x,source.y-L.p.y);
+    const handle=GameAudio.playPositional('goatman',{pan:pos.pan,distance:pos.distance});
+    if(!handle) return;
+    goatmanVoiceHandle=handle;
+    handle.source.addEventListener('ended',()=>{
+      if(goatmanVoiceHandle===handle){ goatmanVoiceHandle=null; goatmanVoiceOrigin=null; }
+    },{once:true});
+  });
+}
+function updateGoatmanVoice(){
+  if(!goatmanVoiceHandle||!L||!L.p) return;
+  const source=goatmanVoiceOrigin||L.m;
+  if(!source) return;
+  const pos=GameAudio.spatial(source.x-L.p.x,source.y-L.p.y);
+  goatmanVoiceHandle.update({pan:pos.pan,distance:pos.distance});
+}
+function updateGameAudio(){
+  if(!L||!L.m||!L.p){ GameAudio.setThreat(0); return; }
+  const pos=GameAudio.spatial(L.m.x-L.p.x,L.m.y-L.p.y);
+  const searching=L.m.state==='investigate'||L.m.state==='search';
+  const threat=L.m.state==='chase'?.65+.35*pos.gain:searching?.2+.2*pos.gain:0;
+  GameAudio.setThreat(L.grace>0&&L.m.state!=='chase'?0:threat);
+}
+function clearKeys(){ for(const k in keys) keys[k]=false; if(audioPrimed) GameAudio.holdBreath(false); document.querySelectorAll('#pad button,.quick-slot').forEach(b=>b.classList.remove('held')); }
 for(const event of ['pointerdown','touchstart','keydown','click']){
   document.addEventListener(event,()=>{
-    if(!audioPrimed) audioPrimed=Snd.init();
+    initGameAudio();
   },{passive:true});
 }
 function stopTitleIdleEvent(){
@@ -15,7 +61,7 @@ function stopTitleIdleEvent(){
   clearTimeout(titleScareTimer); titleScareTimer=0;
   clearInterval(titleFaceTimer); titleFaceTimer=0;
   clearInterval(titleArtTimer); titleArtTimer=0;
-  Snd.stopScream();
+  stopGoatmanVoice();
   titleScareActive=false;
   const scene=$('#idleScare');
   if(scene){ scene.hidden=true; scene.classList.remove('soft'); }
@@ -31,7 +77,7 @@ function scheduleTitleIdleEvent(){
     const scene=$('#idleScare'), face=$('#idleFace'), g=face.getContext('2d');
     scene.hidden=false;
     scene.classList.toggle('soft',!!progress.soft);
-    Snd.scream(progress.soft);
+    GameAudio.jumpScare(1); playGoatmanVoice();
     let frame=0;
     const paint=()=>{
       lowFace(progress.soft?0:frame++,.9,!progress.soft);
@@ -66,7 +112,7 @@ addEventListener('keydown',e=>{
   if(KEYMAP[e.code]&&(mode==='play'||e.code!=='Space')) e.preventDefault();
   if(e.code==='KeyM'){ toggleMute(); return; }
   if(mode==='play'){
-    if(KEYMAP[e.code]) keys[KEYMAP[e.code]]=true;
+    if(KEYMAP[e.code]){ keys[KEYMAP[e.code]]=true; if(e.code==='Space'&&!e.repeat) GameAudio.holdBreath(true); }
     if(e.repeat) return;
     if(e.code==='Enter'&&e.target instanceof HTMLButtonElement) return;
     if(e.code==='KeyE'||e.code==='Enter'){ e.preventDefault(); doInteract(); }
@@ -78,14 +124,14 @@ addEventListener('keydown',e=>{
     if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD','Enter','Space','KeyE','Escape'].includes(e.code)){ e.preventDefault(); if(!e.repeat||e.code.startsWith('Arrow')) uiKey(e.code); }
   }
 });
-addEventListener('keyup',e=>{ if(KEYMAP[e.code]) keys[KEYMAP[e.code]]=false; });
+addEventListener('keyup',e=>{ if(KEYMAP[e.code]) keys[KEYMAP[e.code]]=false; if(e.code==='Space') GameAudio.holdBreath(false); });
 addEventListener('blur',()=>{ clearKeys(); if(mode==='play') pause(); });
 cv.addEventListener('pointermove',e=>{ if(e.pointerType!=='mouse') return; const r=cv.getBoundingClientRect(); mouse.x=(e.clientX-r.left)/r.width*VW; mouse.y=(e.clientY-r.top)/r.height*VH; mouse.t=2.5; });
 
 for(const b of document.querySelectorAll('[data-hold]')){
   const k=b.dataset.hold;
-  b.addEventListener('pointerdown',e=>{ e.preventDefault(); keys[k]=true; b.classList.add('held'); try{ b.setPointerCapture(e.pointerId); }catch(_){} });
-  for(const ev of ['pointerup','pointercancel','lostpointercapture']) b.addEventListener(ev,()=>{ keys[k]=false; b.classList.remove('held'); });
+  b.addEventListener('pointerdown',e=>{ e.preventDefault(); keys[k]=true; if(k==='breath') GameAudio.holdBreath(true); b.classList.add('held'); try{ b.setPointerCapture(e.pointerId); }catch(_){} });
+  for(const ev of ['pointerup','pointercancel','lostpointercapture']) b.addEventListener(ev,()=>{ keys[k]=false; if(k==='breath') GameAudio.holdBreath(false); b.classList.remove('held'); });
 }
 for(const b of document.querySelectorAll('[data-toggle]')) b.addEventListener('pointerdown',e=>{ e.preventDefault(); const k=b.dataset.toggle; keys[k]=!keys[k]; if(k==='run'&&keys.run){ keys.sneak=false; } if(k==='sneak'&&keys.sneak) keys.run=false; document.querySelectorAll('[data-toggle]').forEach(x=>x.classList.toggle('held',!!keys[x.dataset.toggle])); });
 for(const [id,fn] of [['#tAct',doInteract],['#tThrow',throwStone],['#tLight',toggleLight]]) $(id).addEventListener('pointerdown',e=>{ e.preventDefault(); fn(); });
@@ -98,7 +144,7 @@ for(const b of document.querySelectorAll('[data-quick]')){
   };
   b.addEventListener('click',()=>actions[b.dataset.quick]());
 }
-let muted=false; function toggleMute(){ muted=Snd.toggle(); $('#bMute').textContent=muted?'Sound: off':'Sound: on'; }
+let muted=false; function toggleMute(){ muted=GameAudio.toggleMute(); if(muted) stopGoatmanVoice(); $('#bMute').textContent=muted?'Sound: off':'Sound: on'; }
 $('#bMute').onclick=e=>{ e.target.blur(); toggleMute(); };
 $('#bPause').onclick=e=>{ e.target.blur(); if(mode==='play') pause(); };
 $('#bFull').onclick=e=>{ e.target.blur(); try{ if(document.fullscreenElement) document.exitFullscreen(); else { const p=document.documentElement.requestFullscreen(); p&&p.catch(()=>{}); } }catch(_){} };
@@ -117,7 +163,7 @@ function panel({title,sub,lines=[],list,buttons=[],cls='',extra}){
   for(const t of lines) add('p',t);
   if(list){ const ul=add('ul'); for(const t of list){ const li=document.createElement('li'); li.textContent=t; ul.appendChild(li); } }
   const w=add('div',undefined,'btns'); const els=[];
-  for(const b of buttons){ const e=document.createElement('button'); e.type='button'; if(b.id) e.id=b.id; e.textContent=b.label; e.disabled=!!b.disabled; e.onclick=()=>{ Snd.init(); Snd.click(); b.fn(); }; w.appendChild(e); els.push(e); }
+  for(const b of buttons){ const e=document.createElement('button'); e.type='button'; if(b.id) e.id=b.id; e.textContent=b.label; e.disabled=!!b.disabled; e.onclick=()=>{ initGameAudio(); b.fn(); }; w.appendChild(e); els.push(e); }
   let i=Math.max(0,els.findIndex(e=>!e.disabled)); const opened=performance.now();
   const sel=()=>els.forEach((e,k)=>e.classList.toggle('sel',k===i));
   els.forEach((e,k)=>e.addEventListener('pointerenter',()=>{ i=k; sel(); })); sel(); c.scrollTop=0;
@@ -130,7 +176,7 @@ function panel({title,sub,lines=[],list,buttons=[],cls='',extra}){
   };
 }
 function closePanel(){ $('#overlay').hidden=true; uiKey=null; portrait=null; clearKeys(); document.activeElement&&document.activeElement.blur(); }
-function resume(){ closePanel(); mode='play'; document.body.classList.add('playing'); }
+function resume(){ closePanel(); mode='play'; document.body.classList.add('playing'); GameAudio.resume(); }
 function story(pages,sub,title,done,i=0,sceneIndex=-1){
   mode='panel';
   let n=0, timer=null; const text=pages[i];
@@ -143,12 +189,11 @@ function story(pages,sub,title,done,i=0,sceneIndex=-1){
   };
   panel({sub,title,extra,lines:[''],cls:'story',buttons:[{label:'Next',fn:next}]});
   const line=$('#card p'); line.setAttribute('aria-label',text);
-  timer=setInterval(()=>{ if(!line.isConnected){ clearInterval(timer); return; } n+=1; line.textContent=text.slice(0,n); if(n%3===0) Snd.key(); if(n>=text.length) clearInterval(timer); },26);
+  timer=setInterval(()=>{ if(!line.isConnected){ clearInterval(timer); return; } n+=1; line.textContent=text.slice(0,n); if(n>=text.length) clearInterval(timer); },26);
 }
-
 function showTitle(){
   stopTitleIdleEvent();
-  mode='title'; L=null; document.body.classList.remove('playing'); document.body.classList.add('title-screen'); Snd.ambience(.07,0);
+  mode='title'; L=null; GameAudio.setThreat(0); document.body.classList.remove('playing'); document.body.classList.add('title-screen');
   const b=[];
   if(progress.unlocked>0) b.push({label:`Continue: Chapter ${Math.min(progress.unlocked,4)+1}`,fn:()=>beginChapter(Math.min(progress.unlocked,4))});
   b.push({id:'startGameButton',label:progress.unlocked?'New game':'Start game',fn:()=>beginChapter(0)});
@@ -194,24 +239,27 @@ function howTo(back){
 function settings(back){
   panel({title:'Settings',lines:['Easy mode: it is slower and hears less. Your battery and breath last longer.'],buttons:[
     {label:`Easy mode: ${progress.easy?'ON':'OFF'}`,fn:()=>{ progress.easy=!progress.easy; persist(); settings(back); }},
-    {label:`Reduced scares (calmer, quieter): ${progress.soft?'ON':'OFF'}`,fn:()=>{ progress.soft=!progress.soft; persist(); settings(back); }},
+    {label:`Reduced scares (calmer, quieter): ${progress.soft?'ON':'OFF'}`,fn:()=>{ progress.soft=!progress.soft; GameAudio.setReducedScares(progress.soft); persist(); settings(back); }},
     {label:`VHS effects (glitches, grain): ${progress.fx?'ON':'OFF'}`,fn:()=>{ progress.fx=!progress.fx; persist(); applyFx(); settings(back); }},
     {label:'Back',back:true,fn:back}]});
 }
 function applyFx(){ document.body.classList.toggle('crt',progress.fx!==false); }
 function beginChapter(i){
-  Snd.init(); const C=CHAPTERS[i];
+  initGameAudio(); stopGoatmanVoice(); GameAudio.setReducedScares(!!progress.soft);
+  Promise.resolve(GameAudio.resume()).then(()=>GameAudio.swell(3));
+  const C=CHAPTERS[i];
   const go=()=>{ newLevel(i); checkpoint(); resume(); say(`Find ${C.need} ${C.items}. Follow the yellow arrow.`,5); };
   story(C.intro,`CHAPTER ${i+1} / 5  ·  Difficulty ${'☠'.repeat(i+1)}`,C.name,()=>{ mode='panel'; panel({sub:`CHAPTER ${i+1}`,title:'Before you go',list:[...C.teach,`Goal: collect ${C.need} ${C.items}, then ${C.exit[0].toLowerCase()+C.exit.slice(1)}.`],buttons:[{label:'Enter the woods',fn:go}]}); },0,i);
 }
 function pause(){
-  if(mode!=='play') return; mode='panel'; clearKeys(); Snd.ambience(.03,0);
+  if(mode!=='play') return; mode='panel'; clearKeys(); GameAudio.pause();
   panel({title:'Paused',lines:[`Chapter ${L.ci+1}: ${L.C.name}. Collected ${L.got}/${L.C.need} ${L.C.items}.`],buttons:[
     {label:'Resume',back:true,fn:resume},{label:'Journal',fn:()=>journal(true)},{label:'How to play',fn:()=>howTo(()=>{ mode='play'; pause(); })},{label:'Settings',fn:()=>settings(()=>{ mode='play'; pause(); })},
     {label:'Restart chapter',fn:()=>beginChapter(L.ci)},{label:'Main menu',fn:showTitle}]});
 }
 function journal(fromPause){
   mode='panel'; clearKeys();
+  GameAudio.rustle();
   panel({title:'Journal',sub:'WHAT YOU KNOW ABOUT VY AND ABOUT IT',list:[...MEMORIES.map(m=>m.fact),'The real Vy’s breath fogs in the cold.','The real Vy casts a shadow.','The real Vy’s eyes don’t shine yellow under your light.'],buttons:[{label:'Close',back:true,fn:()=>{ if(fromPause){ mode='play'; pause(); } else resume(); }}]});
 }
 
@@ -233,7 +281,7 @@ function trustVy(v){
     else { L.follower={x:L.p.x,y:L.p.y,trail:[]}; L.chose='fake'; resume(); startEscape(); checkpoint(); say('She smiles and follows close behind you.',4); }
     return;
   }
-  if(v.real){ v.gone=true; L.vyDone=true; L.p.battery=100; L.p.stones=Math.min(5,L.p.stones+3); resume(); say('It’s really Vy! "Take this battery and these rocks. I’ll lead it away. Meet me up ahead!"',6); const q=farTile(L.p,250); L.m.x=q.x*T+8; L.m.y=q.y*T+8; L.m.state='roam'; L.m.path=[]; L.grace=9; checkpoint(); Snd.pickup(); }
+  if(v.real){ v.gone=true; L.vyDone=true; L.p.battery=100; L.p.stones=Math.min(5,L.p.stones+3); resume(); say('It’s really Vy! "Take this battery and these rocks. I’ll lead it away. Meet me up ahead!"',6); const q=farTile(L.p,250); L.m.x=q.x*T+8; L.m.y=q.y*T+8; L.m.state='roam'; L.m.path=[]; L.grace=9; checkpoint(); GameAudio.rustle(); }
   else { L.vyDone=true; v.gone=true; resume(); caught('That was not Vy.'); }
 }
 function rejectVy(v){
@@ -251,7 +299,7 @@ function rejectVy(v){
 
 /* bị bắt */
 function caught(reason){
-  if(mode!=='play') return; mode='scare'; scareT=1.8; scareReason=reason; clearKeys(); Snd.scare(progress.soft); Snd.ambience(0,0); document.body.classList.remove('playing');
+  if(mode!=='play') return; mode='scare'; scareT=1.8; scareReason=reason; clearKeys(); GameAudio.jumpScare(1); playGoatmanVoice(); GameAudio.setThreat(0); document.body.classList.remove('playing');
 }
 function deathScreen(){
   mode='panel'; const ci=L.ci, cp=L.cp;
@@ -261,7 +309,7 @@ function deathScreen(){
 }
 function relocate(){ const m=L.m; if(dist(m,L.p)<230){ const q=farTile(L.p,260); m.x=q.x*T+8; m.y=q.y*T+8; } L.grace=Math.max(L.grace,7); }
 function winChapter(){
-  if(mode!=='play') return; mode='panel'; document.body.classList.remove('playing'); Snd.win(); Snd.ambience(.05,0);
+  if(mode!=='play') return; mode='panel'; document.body.classList.remove('playing'); GameAudio.setThreat(0);
   const i=L.ci, C=L.C, mins=`${Math.floor(L.time/60)}m ${Math.floor(L.time%60)}s`;
   if(C.finale) return ending(L.chose||'alone',mins);
   progress.unlocked=Math.max(progress.unlocked,i+1); persist();
@@ -305,6 +353,7 @@ function updateHUD(){
 let last=performance.now();
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000); last=now; clock+=dt;
+  updateGoatmanVoice();
   if(shake>0) shake-=dt; if(flash>0) flash-=dt*1.5;
   if(mode==='play'){ update(dt); if(mode==='play'){ drawWorld(); retro(L.ci,glitchLevel()); drawRetroOverlay(); updateHUD(); } }
   else if(mode==='scare'){ scareT-=dt; drawScare(1.8-scareT); if(scareT<=0) deathScreen(); }

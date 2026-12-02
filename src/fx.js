@@ -82,20 +82,17 @@ function triggerEvent(kind){
   kind=kind||opts[Math.random()*opts.length|0];
   if(kind==='figure'){
     // một bóng người đứng nhìn ở rìa đèn
-    for(let i=0;i<30;i++){ const a=L.p.ang+rnd(-.35,.35), r=rnd(62,92), q={x:L.p.x+Math.cos(a)*r,y:L.p.y+Math.sin(a)*r}; if(!solidPx(q.x,q.y)&&los(L.p,q)){ L.ev={kind,t:1.5,dur:1.5,x:q.x,y:q.y}; Snd.reverse(.16); return; } }
+    for(let i=0;i<30;i++){ const a=L.p.ang+rnd(-.35,.35), r=rnd(62,92), q={x:L.p.x+Math.cos(a)*r,y:L.p.y+Math.sin(a)*r}; if(!solidPx(q.x,q.y)&&los(L.p,q)){ L.ev={kind,t:1.5,dur:1.5,x:q.x,y:q.y}; const pos=GameAudio.spatial(q.x-L.p.x,q.y-L.p.y); GameAudio.creak(pos.pan,.16*pos.gain); return; } }
     kind='whisper';
   }
-  if(kind==='tape'){ caption(TAPES[(L.ci+L.got)%TAPES.length],5.5); Snd.static(1.4,.16); Snd.lullaby(.05); L.ev={kind,t:1,dur:1}; return; }
-  if(kind==='face'){ L.ev={kind,t:.38,dur:.38}; Snd.static(.4,.28); Snd.reverse(.2); return; }
-  L.ev={kind:'whisper',t:2.2,dur:2.2,text:WHISPERS[Math.random()*WHISPERS.length|0],x:VW/2,y:rnd(60,VH-60)}; Snd.reverse(.13);
+  if(kind==='tape'){ caption(TAPES[(L.ci+L.got)%TAPES.length],5.5); GameAudio.creak(0,.16); L.ev={kind,t:1,dur:1}; return; }
+  if(kind==='face'){ L.ev={kind,t:.38,dur:.38}; GameAudio.jumpScare(.55); playGoatmanVoice(); return; }
+  L.ev={kind:'whisper',t:2.2,dur:2.2,text:WHISPERS[Math.random()*WHISPERS.length|0],x:VW/2,y:rnd(60,VH-60)}; GameAudio.creak(0,.13);
 }
 function updateEvents(dt){
   if(L.ev){ L.ev.t-=dt; if(L.ev.kind==='figure'&&dist(L.ev,L.p)<38) L.ev.t=0; if(L.ev.t<=0) L.ev=null; }
   L.evT-=dt;
   if(L.evT<=0){ L.evT=rnd(34,55)-L.ci*4-L.got*2; if(L.m.state!=='chase'&&!L.ev) triggerEvent(); }
-  const near=L.grace>0?0:clamp(1-(dist(L.m,L.p)-30)/130,0,1);
-  L.staticT-=dt; if(near>.25&&L.staticT<=0){ L.staticT=rnd(.25,.7); Snd.static(.18,near*.09); }
-  L.songT-=dt; if(L.songT<=0){ L.songT=rnd(40,70); if(L.m.state!=='chase') Snd.lullaby(.035); }
 }
 function glitchLevel(){
   const m=L.m, near=L.grace>0?0:clamp(1-(dist(m,L.p)-25)/120,0,1);
