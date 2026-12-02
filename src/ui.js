@@ -217,7 +217,10 @@ function showTitle(){
   const b=[];
   if(SaveSystem.has()){
     const info=SaveSystem.info();
-    if(info&&Number.isInteger(info.chapter)&&info.chapter>=0&&info.chapter<CHAPTERS.length) b.push({label:`Continue · Chapter ${info.chapter+1} - ${SaveSystem.formatAge(info.ageMs)}`,fn:continueCheckpoint});
+    if(info&&Number.isInteger(info.chapter)&&info.chapter>=0&&info.chapter<CHAPTERS.length){
+      b.push({label:`Continue · Chapter ${info.chapter+1} - ${SaveSystem.formatAge(info.ageMs)}`,fn:continueCheckpoint});
+      b.push({label:'Delete checkpoint',fn:deleteCheckpoint});
+    }
     else SaveSystem.clear();
   }
   if(progress.unlocked>0) b.push({label:`Start Chapter ${Math.min(progress.unlocked,4)+1}`,fn:()=>beginChapter(Math.min(progress.unlocked,4),true)});
@@ -256,6 +259,12 @@ function showTitle(){
 function continueCheckpoint(){
   stopTitleIdleEvent();
   if(!SaveSystem.resume()) showTitle();
+}
+function deleteCheckpoint(){
+  if(!SaveSystem.has()) return showTitle();
+  if(!window.confirm('Delete only the mid-chapter checkpoint? Unlocked chapters will remain.')) return;
+  SaveSystem.clear();
+  showTitle();
 }
 function chapterSelect(){
   const b=CHAPTERS.map((c,i)=>({label:i<=progress.unlocked?`${i+1}. ${c.name}  ·  ${'☠'.repeat(i+1)}`:`${i+1}. ??? (beat chapter ${i} to unlock)`,disabled:i>progress.unlocked,fn:()=>beginChapter(i,true)}));

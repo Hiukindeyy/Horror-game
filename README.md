@@ -24,6 +24,8 @@ CONTROLS
   M : mute                      Mouse : aim the flashlight
 
 Unlocked chapters and mid-chapter checkpoints are saved in your browser.
+Choose `Delete checkpoint` on the title screen to erase only the checkpoint;
+unlocked chapters are kept.
 Offline, fonts will look a little different.
 
 EDITING: change the files in `src/` and run `bash build.sh` to rebuild.
