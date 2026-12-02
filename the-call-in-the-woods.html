@@ -837,12 +837,148 @@ body.title-screen #view{border-color:transparent;outline:0;box-shadow:none}
   93%{opacity:.82;transform:translateX(5px)}
   94%{opacity:.32;transform:translateX(-3px)}
 }
+#hTop{
+  width:280px;
+  max-width:calc(100vw - 220px);
+  display:grid;
+  gap:3px;
+  padding:6px 8px;
+  background:linear-gradient(115deg,rgba(5,7,6,.94),rgba(7,8,7,.72));
+  border:1px solid #514f46;
+  border-left:3px solid #c78f32;
+  box-shadow:3px 3px 0 rgba(0,0,0,.62),inset 0 0 14px rgba(180,160,110,.04);
+}
+.hud-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#a5a18f;font-size:10px}
+#hTape{white-space:nowrap;color:#c5b88e}
+#hGoal{font-size:14px;line-height:1.2;color:#f0c05e}
+#hSideQuest{color:#8fbdad;font-size:10px;line-height:1.25}
+#hDanger{font-size:10px}
+#hBars{
+  width:184px;
+  padding:6px 8px;
+  background:linear-gradient(245deg,rgba(5,7,6,.94),rgba(7,8,7,.72));
+  border:1px solid #514f46;
+  border-right:3px solid #777366;
+  box-shadow:3px 3px 0 rgba(0,0,0,.62),inset 0 0 14px rgba(180,160,110,.04);
+}
+.row{grid-template-columns:12px 49px 1fr;gap:5px;margin:2px 0;color:#d0cbb8;font-size:10px;text-transform:uppercase}
+.meter-icon{color:#c78f32;text-align:center}
+.meter-label{color:#a5a18f;letter-spacing:.08em}
+.track{height:7px;border:1px solid #69655a;background:repeating-linear-gradient(90deg,#20211b 0 8px,#10110f 8px 10px);box-shadow:none}
+.track i{box-shadow:0 0 5px currentColor}
+#fBat{background:#e8c86d}
+#fSta{background:#80c49b}
+#fBre{background:#8ab8ff}
+#hStones{margin-top:4px;padding-top:3px;border-top:1px solid #39382f;color:#d6d1ba;font-size:10px;text-transform:uppercase}
+#hMiniMap{
+  right:8px;
+  bottom:8px;
+  width:122px;
+  padding:5px;
+  border:1px solid #666254;
+  border-left:2px solid #a68a4d;
+  background:linear-gradient(145deg,rgba(5,7,6,.94),rgba(4,5,5,.82));
+  box-shadow:3px 3px 0 rgba(0,0,0,.65),inset 0 0 12px rgba(150,145,120,.05);
+  text-shadow:1px 1px #000;
+}
+.map-head{display:flex;justify-content:space-between;align-items:center;gap:4px;margin:0 2px 3px;color:#c9c1a8;font-size:9px;letter-spacing:.12em}
+#hMapSector{max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#aaa58f;text-align:right;letter-spacing:.05em}
+#miniMap{display:block;width:96px;height:84px;margin:0 auto;border:1px solid #45443c;background:#080b0b;image-rendering:pixelated}
+.map-legend{display:flex;justify-content:center;gap:7px;margin-top:3px;color:#aaa58f;font-size:8px;letter-spacing:.05em}
+.map-legend span{display:inline-flex;align-items:center;gap:2px}
+.legend-dot{width:5px;height:5px;display:inline-block}
+.legend-you{background:#f0c05e}.legend-contact{background:#75d6b2}.legend-threat{background:#d64a43}
+#hHotbar{
+  left:8px;
+  bottom:8px;
+  display:none;
+  gap:4px;
+  padding:5px;
+  border:1px solid #666254;
+  border-bottom:2px solid #a68a4d;
+  background:linear-gradient(165deg,rgba(5,7,6,.94),rgba(4,5,5,.82));
+  box-shadow:3px 3px 0 rgba(0,0,0,.65);
+  pointer-events:auto;
+}
+.playing #hHotbar{display:flex}
+.hotbar-head{position:absolute;left:6px;bottom:100%;margin-bottom:3px;color:#c9c1a8;font-size:8px;letter-spacing:.16em;text-shadow:1px 1px #000}
+.quick-slot{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:1px;
+  width:43px;
+  height:31px;
+  padding:2px;
+  color:#bdb9a9;
+  background:#10110f;
+  border:1px solid #4d4b43;
+  box-shadow:inset 0 0 6px rgba(255,255,255,.025);
+  cursor:pointer;
+  touch-action:none;
+  user-select:none;
+  -webkit-user-select:none;
+}
+.quick-slot:hover,.quick-slot:focus-visible{color:#f0d384;border-color:#c78f32;outline:none}
+.quick-slot.held,.quick-slot:active{color:#111;background:#c78f32;border-color:#efd27c}
+.slot-key{color:#f0c05e;font-size:11px;font-weight:700;line-height:1}
+.quick-slot.held .slot-key,.quick-slot:active .slot-key{color:#111}
+.slot-name{font-size:8px;line-height:1;text-transform:uppercase;letter-spacing:.06em}
+@media (max-width:640px){
+  #hTop{left:4px;top:3px;width:calc(100vw - 193px);max-width:calc(100vw - 193px);padding:4px 5px;gap:2px}
+  .hud-meta{font-size:8px}
+  #hGoal{font-size:11px}
+  #hSideQuest{font-size:8px}
+  #hDanger{font-size:8px}
+  #hBars{right:4px;top:3px;width:116px;padding:4px 5px}
+  .row{grid-template-columns:10px 38px 1fr;gap:3px;margin:1px 0;font-size:8px}
+  .track{height:5px}
+  #hStones{margin-top:2px;padding-top:2px;font-size:8px}
+  #hMiniMap{right:4px;bottom:4px;width:104px;padding:3px}
+  .map-head{font-size:8px}
+  #hMapSector{max-width:64px}
+  #miniMap{width:88px;height:77px}
+  .map-legend{gap:5px;font-size:7px}
+  #hHotbar{left:4px;bottom:4px;gap:2px;padding:3px}
+  .quick-slot{width:31px;height:27px;padding:1px}
+  .slot-key{font-size:10px}
+  .slot-name{font-size:7px}
+  .hotbar-head{left:4px;font-size:7px}
+}
+@media (max-width:360px){
+  #hMiniMap{width:96px}
+  #miniMap{width:82px;height:73px}
+  .quick-slot{width:28px}
+}
+@media (max-height:430px) and (pointer:coarse){
+  #hMiniMap{display:none}
+  #hHotbar{bottom:2px}
+}
 </style>
 <div id="wrap">
   <div id="view">
     <canvas id="screen" width="288" height="168" aria-label="Game screen"></canvas>
-    <div id="hTop" class="hud"><div id="hChap"></div><div id="hGoal"></div><div id="hSideQuest"></div><div id="hDanger"></div><div id="hTape"></div></div>
-    <div id="hBars" class="hud"><div class="row">Battery<div class="track"><i id="fBat"></i></div></div><div class="row">Stamina<div class="track"><i id="fSta"></i></div></div><div class="row">Breath<div class="track"><i id="fBre"></i></div></div><div id="hStones"></div></div>
+    <div id="hTop" class="hud"><div class="hud-meta"><div id="hChap"></div><div id="hTape"></div></div><div id="hGoal"></div><div id="hSideQuest"></div><div id="hDanger"></div></div>
+    <div id="hBars" class="hud">
+      <div class="row"><span class="meter-icon" aria-hidden="true">▰</span><span class="meter-label">Battery</span><div class="track"><i id="fBat"></i></div></div>
+      <div class="row"><span class="meter-icon" aria-hidden="true">»</span><span class="meter-label">Stamina</span><div class="track"><i id="fSta"></i></div></div>
+      <div class="row"><span class="meter-icon" aria-hidden="true">◉</span><span class="meter-label">Breath</span><div class="track"><i id="fBre"></i></div></div>
+      <div id="hStones"></div>
+    </div>
+    <div id="hMiniMap" class="hud" role="group" aria-label="Nearby area map and detected characters">
+      <div class="map-head"><span>LOCAL MAP</span><span id="hMapSector"></span></div>
+      <canvas id="miniMap" width="96" height="84" aria-label="Map of the nearby area"></canvas>
+      <div class="map-legend" aria-hidden="true"><span><i class="legend-dot legend-you"></i>YOU</span><span><i class="legend-dot legend-contact"></i>NPC</span><span><i class="legend-dot legend-threat"></i>THREAT</span></div>
+    </div>
+    <div id="hHotbar" class="hud" role="group" aria-label="Quick actions">
+      <span class="hotbar-head">FIELD CONTROLS</span>
+      <button type="button" class="quick-slot" data-quick="use" aria-label="Use or interact, E"><span class="slot-key">E</span><span class="slot-name">Use</span></button>
+      <button type="button" class="quick-slot" data-quick="light" aria-label="Toggle flashlight, F"><span class="slot-key">F</span><span class="slot-name">Lamp</span></button>
+      <button type="button" class="quick-slot" data-quick="throw" aria-label="Throw a rock, Q"><span class="slot-key">Q</span><span class="slot-name">Rock</span></button>
+      <button type="button" class="quick-slot" data-quick="sneak" aria-label="Sneak, C"><span class="slot-key">C</span><span class="slot-name">Sneak</span></button>
+      <button type="button" class="quick-slot" data-hold="breath" aria-label="Hold breath, Space"><span class="slot-key">SPACE</span><span class="slot-name">Breath</span></button>
+    </div>
     <div id="caption" class="toast" aria-live="polite" hidden></div>
     <div id="msg" class="toast" aria-live="polite" hidden></div>
     <div id="prompt" class="toast" hidden></div>
@@ -1741,6 +1877,47 @@ function drawItem(g,icon,x,y){
   if(icon==='charm'){ R(g,'#b7b9aa',x-1,y-6,2,3); E(g,'#d7d2bd',x,y,4,4); E(g,'#4e5960',x,y,2,2); R(g,'#a72a2a',x-1,y+4,2,3); }
 }
 
+function drawMiniMap(){
+  const c=$('#miniMap'), g=c.getContext('2d');
+  g.clearRect(0,0,c.width,c.height);
+  R(g,'#080b0b',0,0,c.width,c.height);
+  const size=7, left=16, top=10, px=Math.floor(L.p.x/T), py=Math.floor(L.p.y/T);
+  const tileColors={'.':'#455344',':':'#716145','#':'#172a20','~':'#274552',W:'#454243',F:'#67533a',t:'#293a2d',p:'#865a32',x:'#615276',X:'#29242e',b:'#31412b',l:'#443b2d',c:'#49413b'};
+  for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){
+    const tx=px+dx, ty=py+dy, x=left+(dx+4)*size, y=top+(dy+4)*size;
+    if(tx<0||ty<0||tx>=L.map.w||ty>=L.map.h) continue;
+    const tile=tileAt(tx,ty);
+    R(g,tileColors[tile]||'#252824',x,y,size-1,size-1);
+    if(tile==='~'||tile==='F'||tile==='#'){
+      R(g,tile==='~'?'#55707a':tile==='F'?'#a1814b':'#34513b',x+2,y+2,2,1);
+    }else if(tile==='x') R(g,'#a899bf',x+3,y+1,1,2);
+  }
+  const marker=(x,y,color,r=2)=>{
+    g.fillStyle=color; g.beginPath(); g.arc(left+(x-px)*size+size/2,top+(y-py)*size+size/2,r,0,Math.PI*2); g.fill();
+  };
+  if(L.escape){
+    const e=L.map.exit;
+    if(Math.abs(e.x-px)<=4&&Math.abs(e.y-py)<=4){
+      const x=left+(e.x-px+4)*size+2, y=top+(e.y-py+4)*size+2;
+      R(g,'#f0c05e',x,y,4,4);
+    }
+  }
+  if(L.sideCharacter&&!L.sideCharacter.gone&&Math.abs(L.sideCharacter.x-px)<=4&&Math.abs(L.sideCharacter.y-py)<=4) marker(L.sideCharacter.x,L.sideCharacter.y,'#75d6b2',2);
+  for(const v of L.vy) if(!v.gone&&Math.abs(Math.floor(v.x/T)-px)<=4&&Math.abs(Math.floor(v.y/T)-py)<=4) marker(v.x/T,v.y/T,'#75d6b2',2);
+  const m=L.m, player=L.p;
+  if(L.grace<=0&&!player.hidden&&dist(m,player)<76&&los(player,m)){
+    const threatColor=matchMedia('(prefers-reduced-motion: reduce)').matches?'#d64a43':clock%0.8<0.4?'#f05b4e':'#8c2928';
+    marker(m.x/T,m.y/T,threatColor,2.5);
+  }
+  const cx=left+4*size+size/2, cy=top+4*size+size/2;
+  g.save(); g.translate(cx,cy); g.rotate(player.ang);
+  g.fillStyle=player.hidden?'#8fbdad':'#f0c05e';
+  g.beginPath(); g.moveTo(4,0); g.lineTo(-3,-2.5); g.lineTo(-3,2.5); g.closePath(); g.fill();
+  g.restore();
+  g.strokeStyle='rgba(190,185,160,.45)'; g.lineWidth=1; g.strokeRect(left-.5,top-.5,size*9+1,size*9+1);
+  for(let y=2;y<c.height;y+=4) R(g,'rgba(0,0,0,.12)',1,y,c.width-2,1);
+}
+
 function drawWorld(){
   const C=L.C, p=L.p, m=L.m, cam=camera(), cx=Math.round(cam.x), cy=Math.round(cam.y);
   ctx.save(); if(shake>0) ctx.translate(Math.round(rnd(-3,3)*Math.min(1,shake*2)),Math.round(rnd(-2,2)*Math.min(1,shake*2)));
@@ -2183,7 +2360,7 @@ let uiKey=null, portrait=null, scareT=0, scareReason='';
 let titleIdleTimer=0, titleScareTimer=0, titleFaceTimer=0, titleArtTimer=0, titleScareActive=false;
 let audioPrimed=false;
 const KEYMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ShiftLeft:'run',ShiftRight:'run',KeyC:'sneak',Space:'breath'};
-function clearKeys(){ for(const k in keys) keys[k]=false; document.querySelectorAll('#pad button').forEach(b=>b.classList.remove('held')); }
+function clearKeys(){ for(const k in keys) keys[k]=false; document.querySelectorAll('#pad button,.quick-slot').forEach(b=>b.classList.remove('held')); }
 for(const event of ['pointerdown','touchstart','keydown','click']){
   document.addEventListener(event,()=>{
     if(!audioPrimed) audioPrimed=Snd.init();
@@ -2247,6 +2424,7 @@ addEventListener('keydown',e=>{
   if(mode==='play'){
     if(KEYMAP[e.code]) keys[KEYMAP[e.code]]=true;
     if(e.repeat) return;
+    if(e.code==='Enter'&&e.target instanceof HTMLButtonElement) return;
     if(e.code==='KeyE'||e.code==='Enter'){ e.preventDefault(); doInteract(); }
     else if(e.code==='KeyF') toggleLight();
     else if(e.code==='KeyQ') throwStone();
@@ -2267,6 +2445,15 @@ for(const b of document.querySelectorAll('[data-hold]')){
 }
 for(const b of document.querySelectorAll('[data-toggle]')) b.addEventListener('pointerdown',e=>{ e.preventDefault(); const k=b.dataset.toggle; keys[k]=!keys[k]; if(k==='run'&&keys.run){ keys.sneak=false; } if(k==='sneak'&&keys.sneak) keys.run=false; document.querySelectorAll('[data-toggle]').forEach(x=>x.classList.toggle('held',!!keys[x.dataset.toggle])); });
 for(const [id,fn] of [['#tAct',doInteract],['#tThrow',throwStone],['#tLight',toggleLight]]) $(id).addEventListener('pointerdown',e=>{ e.preventDefault(); fn(); });
+for(const b of document.querySelectorAll('[data-quick]')){
+  const actions={
+    use:doInteract,
+    light:toggleLight,
+    throw:throwStone,
+    sneak:()=>{ keys.sneak=!keys.sneak; if(keys.sneak) keys.run=false; document.querySelectorAll('[data-toggle]').forEach(x=>x.classList.toggle('held',!!keys[x.dataset.toggle])); b.classList.toggle('held',keys.sneak); }
+  };
+  b.addEventListener('click',()=>actions[b.dataset.quick]());
+}
 let muted=false; function toggleMute(){ muted=Snd.toggle(); $('#bMute').textContent=muted?'Sound: off':'Sound: on'; }
 $('#bMute').onclick=e=>{ e.target.blur(); toggleMute(); };
 $('#bPause').onclick=e=>{ e.target.blur(); if(mode==='play') pause(); };
@@ -2455,6 +2642,8 @@ function updateHUD(){
   const p=L.p;
   setT('#hChap',`Chapter ${L.ci+1}: ${L.C.name}`);
   setT('#hTape',tapeStamp(L.time));
+  setT('#hMapSector',L.C.name.toUpperCase());
+  drawMiniMap();
   const goal=L.escape?L.C.exit:(L.C.finale&&L.got>=L.C.need)?'Find the real Vy':`${L.C.items}: ${L.got}/${L.C.need}`; setT('#hGoal',goal[0].toUpperCase()+goal.slice(1));
   if(L.C.sideQuest){
     const quest=L.C.sideQuest, got=L.sideItems.filter(i=>i.got).length;

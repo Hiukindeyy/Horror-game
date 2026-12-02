@@ -4,7 +4,7 @@ let uiKey=null, portrait=null, scareT=0, scareReason='';
 let titleIdleTimer=0, titleScareTimer=0, titleFaceTimer=0, titleArtTimer=0, titleScareActive=false;
 let audioPrimed=false;
 const KEYMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ShiftLeft:'run',ShiftRight:'run',KeyC:'sneak',Space:'breath'};
-function clearKeys(){ for(const k in keys) keys[k]=false; document.querySelectorAll('#pad button').forEach(b=>b.classList.remove('held')); }
+function clearKeys(){ for(const k in keys) keys[k]=false; document.querySelectorAll('#pad button,.quick-slot').forEach(b=>b.classList.remove('held')); }
 for(const event of ['pointerdown','touchstart','keydown','click']){
   document.addEventListener(event,()=>{
     if(!audioPrimed) audioPrimed=Snd.init();
@@ -68,6 +68,7 @@ addEventListener('keydown',e=>{
   if(mode==='play'){
     if(KEYMAP[e.code]) keys[KEYMAP[e.code]]=true;
     if(e.repeat) return;
+    if(e.code==='Enter'&&e.target instanceof HTMLButtonElement) return;
     if(e.code==='KeyE'||e.code==='Enter'){ e.preventDefault(); doInteract(); }
     else if(e.code==='KeyF') toggleLight();
     else if(e.code==='KeyQ') throwStone();
@@ -88,6 +89,15 @@ for(const b of document.querySelectorAll('[data-hold]')){
 }
 for(const b of document.querySelectorAll('[data-toggle]')) b.addEventListener('pointerdown',e=>{ e.preventDefault(); const k=b.dataset.toggle; keys[k]=!keys[k]; if(k==='run'&&keys.run){ keys.sneak=false; } if(k==='sneak'&&keys.sneak) keys.run=false; document.querySelectorAll('[data-toggle]').forEach(x=>x.classList.toggle('held',!!keys[x.dataset.toggle])); });
 for(const [id,fn] of [['#tAct',doInteract],['#tThrow',throwStone],['#tLight',toggleLight]]) $(id).addEventListener('pointerdown',e=>{ e.preventDefault(); fn(); });
+for(const b of document.querySelectorAll('[data-quick]')){
+  const actions={
+    use:doInteract,
+    light:toggleLight,
+    throw:throwStone,
+    sneak:()=>{ keys.sneak=!keys.sneak; if(keys.sneak) keys.run=false; document.querySelectorAll('[data-toggle]').forEach(x=>x.classList.toggle('held',!!keys[x.dataset.toggle])); b.classList.toggle('held',keys.sneak); }
+  };
+  b.addEventListener('click',()=>actions[b.dataset.quick]());
+}
 let muted=false; function toggleMute(){ muted=Snd.toggle(); $('#bMute').textContent=muted?'Sound: off':'Sound: on'; }
 $('#bMute').onclick=e=>{ e.target.blur(); toggleMute(); };
 $('#bPause').onclick=e=>{ e.target.blur(); if(mode==='play') pause(); };
@@ -276,6 +286,8 @@ function updateHUD(){
   const p=L.p;
   setT('#hChap',`Chapter ${L.ci+1}: ${L.C.name}`);
   setT('#hTape',tapeStamp(L.time));
+  setT('#hMapSector',L.C.name.toUpperCase());
+  drawMiniMap();
   const goal=L.escape?L.C.exit:(L.C.finale&&L.got>=L.C.need)?'Find the real Vy':`${L.C.items}: ${L.got}/${L.C.need}`; setT('#hGoal',goal[0].toUpperCase()+goal.slice(1));
   if(L.C.sideQuest){
     const quest=L.C.sideQuest, got=L.sideItems.filter(i=>i.got).length;

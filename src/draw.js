@@ -230,6 +230,47 @@ function drawItem(g,icon,x,y){
   if(icon==='charm'){ R(g,'#b7b9aa',x-1,y-6,2,3); E(g,'#d7d2bd',x,y,4,4); E(g,'#4e5960',x,y,2,2); R(g,'#a72a2a',x-1,y+4,2,3); }
 }
 
+function drawMiniMap(){
+  const c=$('#miniMap'), g=c.getContext('2d');
+  g.clearRect(0,0,c.width,c.height);
+  R(g,'#080b0b',0,0,c.width,c.height);
+  const size=7, left=16, top=10, px=Math.floor(L.p.x/T), py=Math.floor(L.p.y/T);
+  const tileColors={'.':'#455344',':':'#716145','#':'#172a20','~':'#274552',W:'#454243',F:'#67533a',t:'#293a2d',p:'#865a32',x:'#615276',X:'#29242e',b:'#31412b',l:'#443b2d',c:'#49413b'};
+  for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){
+    const tx=px+dx, ty=py+dy, x=left+(dx+4)*size, y=top+(dy+4)*size;
+    if(tx<0||ty<0||tx>=L.map.w||ty>=L.map.h) continue;
+    const tile=tileAt(tx,ty);
+    R(g,tileColors[tile]||'#252824',x,y,size-1,size-1);
+    if(tile==='~'||tile==='F'||tile==='#'){
+      R(g,tile==='~'?'#55707a':tile==='F'?'#a1814b':'#34513b',x+2,y+2,2,1);
+    }else if(tile==='x') R(g,'#a899bf',x+3,y+1,1,2);
+  }
+  const marker=(x,y,color,r=2)=>{
+    g.fillStyle=color; g.beginPath(); g.arc(left+(x-px)*size+size/2,top+(y-py)*size+size/2,r,0,Math.PI*2); g.fill();
+  };
+  if(L.escape){
+    const e=L.map.exit;
+    if(Math.abs(e.x-px)<=4&&Math.abs(e.y-py)<=4){
+      const x=left+(e.x-px+4)*size+2, y=top+(e.y-py+4)*size+2;
+      R(g,'#f0c05e',x,y,4,4);
+    }
+  }
+  if(L.sideCharacter&&!L.sideCharacter.gone&&Math.abs(L.sideCharacter.x-px)<=4&&Math.abs(L.sideCharacter.y-py)<=4) marker(L.sideCharacter.x,L.sideCharacter.y,'#75d6b2',2);
+  for(const v of L.vy) if(!v.gone&&Math.abs(Math.floor(v.x/T)-px)<=4&&Math.abs(Math.floor(v.y/T)-py)<=4) marker(v.x/T,v.y/T,'#75d6b2',2);
+  const m=L.m, player=L.p;
+  if(L.grace<=0&&!player.hidden&&dist(m,player)<76&&los(player,m)){
+    const threatColor=matchMedia('(prefers-reduced-motion: reduce)').matches?'#d64a43':clock%0.8<0.4?'#f05b4e':'#8c2928';
+    marker(m.x/T,m.y/T,threatColor,2.5);
+  }
+  const cx=left+4*size+size/2, cy=top+4*size+size/2;
+  g.save(); g.translate(cx,cy); g.rotate(player.ang);
+  g.fillStyle=player.hidden?'#8fbdad':'#f0c05e';
+  g.beginPath(); g.moveTo(4,0); g.lineTo(-3,-2.5); g.lineTo(-3,2.5); g.closePath(); g.fill();
+  g.restore();
+  g.strokeStyle='rgba(190,185,160,.45)'; g.lineWidth=1; g.strokeRect(left-.5,top-.5,size*9+1,size*9+1);
+  for(let y=2;y<c.height;y+=4) R(g,'rgba(0,0,0,.12)',1,y,c.width-2,1);
+}
+
 function drawWorld(){
   const C=L.C, p=L.p, m=L.m, cam=camera(), cx=Math.round(cam.x), cy=Math.round(cam.y);
   ctx.save(); if(shake>0) ctx.translate(Math.round(rnd(-3,3)*Math.min(1,shake*2)),Math.round(rnd(-2,2)*Math.min(1,shake*2)));
