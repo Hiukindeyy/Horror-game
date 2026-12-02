@@ -75,7 +75,7 @@ const Snd=(()=>{
       pendingScreamFallback=request;
       try{
         if(!screamAudio){
-          const a=new Audio('goatman-voice.wav');
+          const a=new Audio('goatman-voice.mp3');
           screamAudio=a;
           a.addEventListener('error',()=>{
             const request=pendingScreamFallback;

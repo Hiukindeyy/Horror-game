@@ -147,7 +147,7 @@ function showTitle(){
   b.push({label:'Settings',fn:()=>settings(showTitle)});
   panel({title:'The Call in the Woods',cls:'title',extra:c=>{
     const art=document.createElement('div'); art.className='title-art';
-    const face=document.createElement('canvas'); face.className='title-art-canvas'; face.width=96; face.height=56; face.setAttribute('role','img'); face.setAttribute('aria-label','A pixelated Goatman skull in the static');
+    const face=document.createElement('canvas'); face.className='title-art-canvas'; face.width=192; face.height=112; face.setAttribute('role','img'); face.setAttribute('aria-label','A pixelated Goatman skull in the static');
     art.appendChild(face); c.appendChild(art);
   },lines:['If you hear someone call your name in the woods, don’t answer.','A horror game with jump scares. Headphones recommended.'],buttons:b});
   const face=$('.title-art-canvas'), g=face.getContext('2d');
