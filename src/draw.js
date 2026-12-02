@@ -56,21 +56,73 @@ function drawPlayer(g,x,y,ang,walking){
 const VY_PAL={c:'#b23c50',d:'#7c2536',h:'#241a22',long:true};
 
 function drawGoat(g,x,y,ang,moving,s=1){
-  const flip=Math.cos(ang)<0?-1:1, f=moving?Math.sin(clock*13):0;
-  g.save(); g.translate(Math.round(x),Math.round(y)); g.scale(flip*s,s);
-  // chân dê
-  for(const [bx,ph] of [[-4,f],[3,-f]]){ R(g,'#2a201c',bx,-8,3,6); R(g,'#2a201c',bx-2+ph*2,-3,3,6); R(g,'#080606',bx-2+ph*2,3,4,2); R(g,'#8e2927',bx-1+ph*2,-1,2,2); }
-  R(g,'#241918',-7,-23,14,17); R(g,'#4a3a30',-6,-22,12,15); R(g,'#5b4839',-4,-21,7,6); R(g,'#2a201c',-6,-10,12,3);
-  R(g,'#862128',-5,-19,2,7); R(g,'#bd3030',-4,-17,1,3); R(g,'#6f1a20',2,-13,2,5); R(g,'#a72b2c',3,-12,1,3);
-  R(g,'#4a3a30',-9,-21,3,16+f*2); R(g,'#4a3a30',6,-21,3,14-f*2); R(g,'#d8cdb4',-9,-5+f*2,1,4); R(g,'#d8cdb4',-7,-5+f*2,1,3); R(g,'#d8cdb4',8,-7-f*2,1,4);
-  R(g,'#5b4839',-4,-31,10,10); R(g,'#8b7a68',1,-27,9,6);
-  R(g,'#160a0d',-2,-28,4,4); R(g,'#160a0d',3,-28,4,4);
-  R(g,'#ff382f',-1,-27,2,2); R(g,'#ff382f',4,-27,2,2); R(g,'#ffe9c2',0,-27,1,1);
-  R(g,'#1a1010',2,-23,7,3); R(g,'#080607',3,-22,6,2); R(g,'#a42329',2,-24,7,1);
-  R(g,'#e8d8bd',4,-22,1,2); R(g,'#e8d8bd',7,-22,1,2);
-  R(g,'#b9ac92',-5,-37,3,7); R(g,'#b9ac92',-8,-39,4,3); R(g,'#b9ac92',-9,-36,2,3); R(g,'#b9ac92',3,-37,3,7); R(g,'#b9ac92',5,-39,4,3); R(g,'#b9ac92',8,-36,2,3);
-  R(g,'#762027',-6,-37,2,4); R(g,'#a42b30',-8,-36,2,2); R(g,'#762027',5,-36,2,5); R(g,'#b63135',8,-36,2,2);
-  R(g,'#b32c31',-2,-19,2,2); R(g,'#d2453b',-1,-18,1,1); R(g,'#a6252d',5,-16,2,1);
+  const flip=Math.cos(ang)<0?-1:1, phase=clock*12;
+  const step=moving?Math.sin(phase):Math.sin(clock*1.7)*.12;
+  const sway=moving?Math.sin(phase*.5)*.8:Math.sin(clock*1.4)*.35;
+  const jaw=Math.max(0,Math.sin(clock*3.1))*(moving?1.5:.6);
+  const shape=(fill,draw)=>{ g.fillStyle=fill; g.beginPath(); draw(); g.closePath(); g.fill(); };
+  g.save(); g.translate(Math.round(x+sway),Math.round(y+Math.abs(step)*.25)); g.scale(flip*s,s);
+
+  g.lineCap='round'; g.lineJoin='round';
+  g.strokeStyle='#09070a'; g.lineWidth=5;
+  for(const [hip,swing] of [[-4,-step],[4,step]]){
+    g.beginPath(); g.moveTo(hip,-9); g.lineTo(hip+swing,-3); g.lineTo(hip+swing*1.5,4); g.stroke();
+    R(g,'#1d1515',hip+swing-2,-4,3,7);
+    R(g,'#080607',hip+swing*1.5-2,3,5,3);
+    R(g,'#8b2025',hip+swing*1.5-1,4,2,1);
+  }
+
+  shape('#09070a',()=>{ g.moveTo(-7,-23); g.quadraticCurveTo(-12,-19,-10,-11); g.lineTo(-7,-7); g.lineTo(7,-7); g.lineTo(10,-12); g.quadraticCurveTo(11,-20,6,-24); g.closePath(); });
+  shape('#211718',()=>{ g.moveTo(-7,-23); g.quadraticCurveTo(-4,-26,1,-24); g.quadraticCurveTo(8,-25,8,-17); g.lineTo(6,-8); g.quadraticCurveTo(0,-6,-6,-9); g.lineTo(-8,-15); g.closePath(); });
+  shape('#392a27',()=>{ g.moveTo(-7,-22); g.quadraticCurveTo(-4,-25,0,-22); g.lineTo(2,-12); g.lineTo(-5,-10); g.closePath(); });
+  shape('#171114',()=>{ g.moveTo(-8,-22); g.lineTo(-12,-19); g.lineTo(-10,-13); g.lineTo(-7,-17); g.closePath(); });
+  shape('#171114',()=>{ g.moveTo(6,-23); g.lineTo(11,-20); g.lineTo(9,-14); g.lineTo(6,-17); g.closePath(); });
+
+  g.strokeStyle='#130d10'; g.lineWidth=5;
+  g.beginPath(); g.moveTo(-6,-19); g.quadraticCurveTo(-10,-14,-9,-8+step*1.2); g.stroke();
+  g.beginPath(); g.moveTo(6,-19); g.quadraticCurveTo(10,-14,9,-8-step*1.2); g.stroke();
+  R(g,'#4b302b',-11,-9+step*1.2,4,3); R(g,'#4b302b',7,-9-step*1.2,4,3);
+  for(const x of [-11,-8,8,11]) R(g,'#c7b9a2',x,-7+(x<0?step:-step),1,3);
+
+  for(const x of [-5,1,6]){
+    R(g,'#511117',x,-20+(x%2),2,8+Math.abs(x)%3);
+    R(g,'#a31d25',x,-18+(x%2),1,4+Math.abs(x)%2);
+  }
+  R(g,'#d33a32',-4,-18,1,2); R(g,'#d33a32',3,-13,1,2);
+  R(g,'#8e2025',-2,-16,5,1); R(g,'#2c1719',-2,-12,7,1);
+  R(g,'#c5b69d',-4,-18,2,1); R(g,'#c5b69d',3,-14,2,1);
+
+  shape('#090609',()=>{ g.moveTo(-5,-31); g.quadraticCurveTo(-10,-33,-12,-39); g.quadraticCurveTo(-14,-44,-10,-47); g.quadraticCurveTo(-10,-40,-4,-38); g.lineTo(-1,-33); g.closePath(); });
+  shape('#292023',()=>{ g.moveTo(-5,-31); g.quadraticCurveTo(-9,-34,-11,-40); g.quadraticCurveTo(-12,-43,-10,-45); g.quadraticCurveTo(-10,-39,-4,-36); g.closePath(); });
+  shape('#090609',()=>{ g.moveTo(2,-32); g.quadraticCurveTo(8,-36,9,-42); g.quadraticCurveTo(11,-47,15,-46); g.quadraticCurveTo(11,-43,12,-38); g.lineTo(7,-32); g.closePath(); });
+  shape('#332629',()=>{ g.moveTo(3,-32); g.quadraticCurveTo(8,-36,10,-42); g.quadraticCurveTo(12,-44,14,-45); g.quadraticCurveTo(10,-40,11,-37); g.lineTo(6,-32); g.closePath(); });
+  g.strokeStyle='#a89a83'; g.lineWidth=1;
+  g.beginPath(); g.moveTo(-8,-35); g.quadraticCurveTo(-12,-40,-10,-44); g.stroke();
+  g.beginPath(); g.moveTo(6,-35); g.quadraticCurveTo(11,-39,13,-44); g.stroke();
+
+  shape('#09070a',()=>{ g.moveTo(-6,-33); g.quadraticCurveTo(-9,-29,-7,-24); g.lineTo(-3,-21); g.lineTo(5,-22); g.lineTo(9,-26); g.quadraticCurveTo(8,-32,4,-34); g.closePath(); });
+  shape('#82715e',()=>{ g.moveTo(-5,-32); g.quadraticCurveTo(-7,-29,-5,-25); g.lineTo(1,-23); g.lineTo(7,-26); g.lineTo(6,-31); g.quadraticCurveTo(1,-34,-5,-32); g.closePath(); });
+  shape('#b2a28a',()=>{ g.moveTo(-3,-32); g.lineTo(2,-32); g.lineTo(5,-29); g.lineTo(1,-27); g.lineTo(-4,-28); g.closePath(); });
+  shape('#342326',()=>{ g.moveTo(-7,-30); g.lineTo(-11,-28); g.lineTo(-8,-26); g.lineTo(-5,-28); g.closePath(); });
+  shape('#342326',()=>{ g.moveTo(6,-30); g.lineTo(10,-28); g.lineTo(8,-25); g.lineTo(5,-28); g.closePath(); });
+  R(g,'#13090d',-3,-30,4,4); R(g,'#13090d',3,-30,4,4);
+  R(g,'#ff211d',-2,-29,2,2); R(g,'#ff211d',4,-29,2,2);
+  R(g,'#ffd9a1',-1,-29,1,1); R(g,'#ffd9a1',5,-29,1,1);
+  shape('#291719',()=>{ g.moveTo(1,-27); g.lineTo(9,-27); g.lineTo(10,-24); g.lineTo(4,-22); g.lineTo(0,-24); g.closePath(); });
+  R(g,'#080609',5,-26,5,3); R(g,'#9b2528',7,-27,3,1);
+  R(g,'#d8c8ab',6,-25,1,2); R(g,'#d8c8ab',9,-25,1,2);
+  R(g,'#4b0d13',3,-22+jaw,7,2); R(g,'#090609',3,-21+jaw,7,2);
+  R(g,'#dbc9aa',4,-21+jaw,1,2); R(g,'#dbc9aa',8,-21+jaw,1,2);
+  R(g,'#a71e26',4,-20+jaw,1,4); R(g,'#671117',8,-19+jaw,1,3);
+  R(g,'#de3730',5,-18+jaw,1,2);
+
+  R(g,'#4d1218',-7,-25,1,6); R(g,'#a92329',-7,-22,1,4);
+  R(g,'#7f171d',-4,-23,1,3); R(g,'#c12a2b',-4,-22,1,2);
+  R(g,'#4d1218',8,-24,1,6); R(g,'#a92329',8,-21,1,3);
+  R(g,'#d03a32',-7,-17,1,2); R(g,'#d03a32',8,-18,1,2);
+  R(g,'#5c1118',-3,-10,1,5); R(g,'#a81d25',-3,-8,1,3);
+  R(g,'#601018',4,-12,1,6); R(g,'#b52b2e',4,-10,1,3);
+  R(g,'#cf3931',-2,-6,1,2); R(g,'#cf3931',5,-7,1,2);
   g.restore();
 }
 
