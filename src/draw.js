@@ -358,6 +358,162 @@ function drawWorld(){
   if(flash>0){ ctx.fillStyle=`rgba(255,235,220,${flash})`; ctx.fillRect(0,0,VW,VH); }
   ctx.restore();
 }
+function drawFirstPersonWorld(){
+  const p=L.p, m=L.m, fov=1.12, focal=VW/(2*Math.tan(fov/2)), horizon=VH*.39+camFeel.iy;
+  const cameraHeight=28, wallHeight=44, maxDistance=480, rayCount=144;
+  const stepX=VW/rayCount, rays=[];
+  const floorColors={'.':'#35402d',':':'#56472f','~':'#203640','=':'#51432f',W:'#453526','_':'#493a2a',c:'#392e26',l:'#30291f',b:'#283226',t:'#292b1c','#':'#17231a',X:'#211a25',F:'#403624'};
+  const shade=(color,power)=>{
+    const n=parseInt(color.slice(1),16), r=n>>16, g=(n>>8)&255, b=n&255;
+    return `rgb(${Math.round(r*power)},${Math.round(g*power)},${Math.round(b*power)})`;
+  };
+  const rayAt=(x)=>{
+    const offset=Math.atan(((x/VW)*2-1)*Math.tan(fov/2));
+    const angle=p.ang+offset, dx=Math.cos(angle), dy=Math.sin(angle);
+    let previousX=Math.floor(p.x/T), previousY=Math.floor(p.y/T);
+    let tree=null;
+    for(let d=3;d<maxDistance;d+=2){
+      const wx=p.x+dx*d, wy=p.y+dy*d, tx=Math.floor(wx/T), ty=Math.floor(wy/T), tile=tileAt(tx,ty);
+      if(tile==='#'){
+        if(!tree) tree={distance:d,wx,wy,side:tx!==previousX?'x':'y'};
+        previousX=tx; previousY=ty;
+        continue;
+      }
+      if(SOLID.has(tile)){
+        return {offset,angle,dx,dy,distance:d,corrected:d*Math.cos(offset),tile,wx,wy,side:tx!==previousX?'x':'y',tree};
+      }
+      previousX=tx; previousY=ty;
+    }
+    return {offset,angle,dx,dy,distance:maxDistance,corrected:maxDistance,tile:'.',wx:p.x+dx*maxDistance,wy:p.y+dy*maxDistance,side:'x',tree};
+  };
+
+  const sky=ctx.createLinearGradient(0,0,0,horizon);
+  sky.addColorStop(0,'#030507'); sky.addColorStop(1,L.C.cave?'#17111d':'#111814');
+  ctx.fillStyle=sky; ctx.fillRect(0,0,VW,VH);
+  const ground=ctx.createLinearGradient(0,horizon,0,VH);
+  ground.addColorStop(0,'#11150f'); ground.addColorStop(1,'#030403');
+  ctx.fillStyle=ground; ctx.fillRect(0,horizon,VW,VH-horizon);
+
+  for(let y=Math.ceil(horizon+1);y<VH;y+=2){
+    const rowDistance=cameraHeight*focal/(y-horizon);
+    for(let i=0;i<rayCount;i++){
+      const offset=Math.atan((((i+.5)*stepX/VW)*2-1)*Math.tan(fov/2));
+      const angle=p.ang+offset, distance=rowDistance/Math.cos(offset);
+      const tile=tileAt(Math.floor((p.x+Math.cos(angle)*distance)/T),Math.floor((p.y+Math.sin(angle)*distance)/T));
+      const lightRange=L.C.fog?112:L.C.cave?128:150;
+      const lit=p.light&&!p.hidden&&distance<lightRange&&Math.abs(offset)<.58;
+      const brightness=(p.hidden?.1:.38)+(lit?.58*(1-distance/lightRange):0);
+      ctx.fillStyle=shade(floorColors[tile]||'#35402d',brightness);
+      ctx.fillRect(i*stepX,y,stepX+1,2);
+    }
+  }
+
+  for(let i=0;i<rayCount;i++){
+    const x=(i+.5)*stepX, ray=rayAt(x), corrected=Math.max(1,ray.corrected);
+    rays.push(ray);
+    const lightRange=L.C.fog?112:L.C.cave?128:150;
+    const lit=p.light&&!p.hidden&&corrected<lightRange&&Math.abs(ray.offset)<.58;
+    const brightness=(p.hidden?.07:.24)+(lit?.58*(1-corrected/lightRange):0);
+    if(SOLID.has(ray.tile)){
+      const top=Math.max(0,horizon-(wallHeight-cameraHeight)*focal/corrected);
+      const bottom=Math.min(VH,horizon+cameraHeight*focal/corrected);
+      const texture=((Math.floor(ray.wx)%T)*3+(Math.floor(ray.wy)%T)*5+i*7)%17;
+      ctx.fillStyle=shade(floorColors[ray.tile]||'#28251f',brightness+.13);
+      ctx.fillRect(i*stepX,top,stepX+1,bottom-top);
+      if(texture<4){
+        ctx.fillStyle=shade(ray.tile==='W'?'#9a805a':'#758067',brightness+.18);
+        ctx.fillRect(i*stepX,top,Math.max(1,stepX*.22),bottom-top);
+      }
+      if(ray.tile==='~'){
+        ctx.fillStyle=shade('#7395a0',brightness+.2);
+        ctx.fillRect(i*stepX,top+Math.max(0,bottom-top)*.48,stepX,1);
+      }
+      ctx.fillStyle=`rgba(0,0,0,${clamp(corrected/520,.12,.8)})`;
+      ctx.fillRect(i*stepX,top,stepX+1,bottom-top);
+    }
+    if(ray.tree){
+      const treeDistance=Math.max(1,ray.tree.distance*Math.cos(ray.offset));
+      const treeTop=Math.max(0,horizon-(70-cameraHeight)*focal/treeDistance);
+      const treeBottom=Math.min(VH,horizon+cameraHeight*focal/treeDistance);
+      const wallU=Math.floor(((ray.tree.side==='x'?ray.tree.wy:ray.tree.wx)%T+T)%T);
+      const lit=p.light&&!p.hidden&&treeDistance<150&&Math.abs(ray.offset)<.58;
+      const treeShade=(lit?.68:.48)*(1-clamp(treeDistance/700,0,.7));
+      if(wallU<3||wallU>13){
+        ctx.fillStyle=shade('#273628',treeShade);
+        ctx.fillRect(i*stepX,treeTop,stepX+1,Math.max(2,(treeBottom-treeTop)*.3));
+      }else if(wallU>=6&&wallU<=10){
+        ctx.fillStyle=shade('#392b1e',treeShade+.12);
+        ctx.fillRect(i*stepX,treeTop+(treeBottom-treeTop)*.22,stepX+1,treeBottom-(treeTop+(treeBottom-treeTop)*.22));
+        ctx.fillStyle=shade('#766047',treeShade+.16);
+        ctx.fillRect(i*stepX,treeTop+(treeBottom-treeTop)*.22,1,treeBottom-(treeTop+(treeBottom-treeTop)*.22));
+      }
+    }
+  }
+
+  const entities=[];
+  for(const item of L.items) if(!item.got) entities.push({x:item.x*T+8,y:item.y*T+8,kind:'item',icon:L.C.icon});
+  for(const battery of L.bats) if(!battery.got) entities.push({x:battery.x*T+8,y:battery.y*T+8,kind:'battery'});
+  for(const rock of L.rocks) if(!rock.got) entities.push({x:rock.x*T+8,y:rock.y*T+8,kind:'rock'});
+  for(const vy of L.vy) if(!vy.gone) entities.push({x:vy.x,y:vy.y,kind:'person'});
+  if(L.follower) entities.push({x:L.follower.x,y:L.follower.y,kind:'person'});
+  if(L.sideCharacter&&!L.sideCharacter.gone) entities.push({x:L.sideCharacter.x*T+8,y:L.sideCharacter.y*T+8,kind:'person'});
+  entities.push({x:m.x,y:m.y,kind:'goat'});
+  entities.sort((a,b)=>dist(b,p)-dist(a,p));
+  for(const entity of entities){
+    const dx=entity.x-p.x, dy=entity.y-p.y, distance=Math.hypot(dx,dy);
+    const angle=angDiff(Math.atan2(dy,dx),p.ang), forward=distance*Math.cos(angle);
+    if(forward<8||Math.abs(angle)>fov*.55) continue;
+    const sx=VW/2+Math.tan(angle)*focal, rayIndex=clamp(Math.floor(sx/stepX),0,rayCount-1);
+    if(forward>rays[rayIndex].corrected+8) continue;
+    const groundY=horizon+cameraHeight*focal/forward, scale=focal/forward;
+    const lightRange=L.C.fog?112:L.C.cave?128:150;
+    const visibleInBeam=p.light&&!p.hidden&&forward<lightRange&&Math.abs(angle)<.58;
+    const alpha=visibleInBeam?clamp(.65+(1-forward/lightRange)*.5,0,1):clamp(.42-forward/900,.12,.42);
+    ctx.save(); ctx.globalAlpha=alpha;
+    if(entity.kind==='goat'){
+      drawGoat(ctx,sx,groundY,m.ang,m.state==='chase'||m.state==='investigate',visibleInBeam,m.state==='chase',m.state==='chase'?1:clamp(m.notice||0,0,1),clamp(scale*.78,.35,4));
+    }else if(entity.kind==='person'){
+      drawPerson(ctx,sx,groundY,Math.atan2(p.y-entity.y,p.x-entity.x),false,VY_PAL,clamp(scale*1.35,.35,4));
+    }else{
+      ctx.save(); ctx.translate(sx,groundY); ctx.scale(clamp(scale*.72,.35,4),clamp(scale*.72,.35,4));
+      if(entity.kind==='item') drawItem(ctx,entity.icon,0,0);
+      else if(entity.kind==='battery') drawBattery(ctx,0,0);
+      else drawRock(ctx,0,0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  if(L.thrown){
+    const rock=L.thrown, x=rock.x0+(rock.x1-rock.x0)*rock.t, y=rock.y0+(rock.y1-rock.y0)*rock.t;
+    const d=Math.hypot(x-p.x,y-p.y), a=angDiff(Math.atan2(y-p.y,x-p.x),p.ang);
+    if(d>8&&Math.abs(a)<fov*.5){
+      const sx=VW/2+Math.tan(a)*focal, sy=horizon+cameraHeight*focal/(d+12)-Math.sin(rock.t*Math.PI)*18;
+      drawRock(ctx,sx,sy);
+    }
+  }
+
+  if(p.light&&!p.hidden){
+    const glow=ctx.createRadialGradient(VW/2,horizon+8,2,VW/2,horizon+8,VH*.65);
+    glow.addColorStop(0,'rgba(226,214,164,.09)'); glow.addColorStop(1,'rgba(226,214,164,0)');
+    ctx.fillStyle=glow; ctx.fillRect(0,horizon,VW,VH-horizon);
+  }
+  if(p.hidden){
+    ctx.fillStyle='rgba(0,0,0,.72)'; ctx.fillRect(0,0,VW,VH);
+    ctx.fillStyle='rgba(18,25,18,.8)'; ctx.fillRect(0,VH*.36,VW,VH*.08);
+  }
+  const danger=m.state==='chase'?clamp(1-dist(m,p)/220,0,1):0;
+  if(danger){
+    const vignette=ctx.createRadialGradient(VW/2,VH/2,VH*.25,VW/2,VH/2,VW*.68);
+    vignette.addColorStop(0,'rgba(0,0,0,0)'); vignette.addColorStop(1,`rgba(145,15,12,${danger*.55})`);
+    ctx.fillStyle=vignette; ctx.fillRect(0,0,VW,VH);
+  }
+  if(flash>0){ ctx.fillStyle=`rgba(255,235,220,${flash})`; ctx.fillRect(0,0,VW,VH); }
+  ctx.fillStyle='rgba(220,215,195,.36)'; ctx.fillRect(VW/2-2,VH/2,4,1); ctx.fillRect(VW/2,VH/2-2,1,4);
+  ctx.fillStyle='#100e0b'; ctx.fillRect(VW-44,VH-28,44,28);
+  ctx.fillStyle='#51412b'; ctx.fillRect(VW-38,VH-24,28,8);
+  ctx.fillStyle='#c1ab72'; ctx.fillRect(VW-29,VH-23,12,4);
+}
 function arrow(t,col,px,py,rad){
   if(Math.hypot(t.x-L.p.x,t.y-L.p.y)<45) return;
   const a=Math.atan2(t.y-L.p.y,t.x-L.p.x);

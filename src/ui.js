@@ -1,10 +1,10 @@
 /* ====== GIAO DIỆN, ĐIỀU KHIỂN, MÀN HÌNH ====== */
-const keys={}, mouse={x:0,y:0,t:0};
+const keys={}, mouse={lastX:NaN};
 let uiKey=null, portrait=null, scareT=0, scareReason='';
 let titleIdleTimer=0, titleScareTimer=0, titleFaceTimer=0, titleArtTimer=0, titleScareActive=false;
 let audioPrimed=false;
 let goatmanAudioReady=Promise.resolve(false), goatmanVoiceHandle=null, goatmanVoiceOrigin=null, goatmanVoiceRequest=0;
-const KEYMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ShiftLeft:'run',ShiftRight:'run',KeyC:'sneak',Space:'breath'};
+const KEYMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'turnLeft',KeyA:'left',ArrowRight:'turnRight',KeyD:'right',ShiftLeft:'run',ShiftRight:'run',KeyC:'sneak',Space:'breath'};
 const savedVolumes=progress.volumes&&typeof progress.volumes==='object'&&!Array.isArray(progress.volumes)?progress.volumes:{};
 function volumePercent(value){
   const n=Number(value);
@@ -146,7 +146,14 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{ if(KEYMAP[e.code]) keys[KEYMAP[e.code]]=false; if(e.code==='Space') GameAudio.holdBreath(false); });
 addEventListener('blur',()=>{ clearKeys(); if(mode==='play') pause(); });
-cv.addEventListener('pointermove',e=>{ if(e.pointerType!=='mouse') return; const r=cv.getBoundingClientRect(); mouse.x=(e.clientX-r.left)/r.width*VW; mouse.y=(e.clientY-r.top)/r.height*VH; mouse.t=2.5; });
+cv.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='mouse'||!L||mode!=='play') return;
+  const r=cv.getBoundingClientRect();
+  const dx=e.movementX||e.clientX-mouse.lastX;
+  if(Number.isFinite(mouse.lastX)) L.p.ang+=dx/r.width*4;
+  mouse.lastX=e.clientX;
+});
+cv.addEventListener('pointerleave',()=>{ mouse.lastX=NaN; });
 
 for(const b of document.querySelectorAll('[data-hold]')){
   const k=b.dataset.hold;
@@ -278,7 +285,7 @@ function chapterSelect(){
   panel({title:'Chapters',buttons:b});
 }
 function howTo(back){
-  panel({title:'How to play',list:['Move: WASD or arrow keys. Run: hold SHIFT. Sneak: hold C.','E: pick up, hide, talk. F: flashlight. Q: throw a rock. SPACE: hold your breath.','Move the mouse to aim your flashlight.','J: journal. ESC: pause. M: mute.','Red rings are its footsteps. Pink rings are the fake voice. A yellow bar over your head means it’s about to spot you.','The yellow arrow points to the nearest item. The green arrow points to the exit.','Every item you pick up makes it faster, sharper and more likely to hunt near you.'],buttons:[{label:'Back',back:true,fn:back}]});
+  panel({title:'How to play',list:['Move: W/S forward and back, A/D strafe relative to where you look. Arrow up/down move; left/right turn. Run: hold SHIFT. Sneak: hold C.','E: pick up, hide, talk. F: flashlight. Q: throw a rock. SPACE: hold your breath.','Move the mouse to look around; the flashlight points where you look.','J: journal. ESC: pause. M: mute.','Red rings are its footsteps. Pink rings are the fake voice. A yellow bar over your head means it’s about to spot you.','The yellow arrow points to the nearest item. The green arrow points to the exit.','Every item you pick up makes it faster, sharper and more likely to hunt near you.'],buttons:[{label:'Back',back:true,fn:back}]});
 }
 function settings(back){
   panel({title:'Settings',lines:['Easy mode: it is slower and hears less. Your battery and breath last longer.'],extra:c=>{
@@ -442,7 +449,7 @@ function frame(now){
   const dt=Math.min(.05,(now-last)/1000); last=now; clock+=dt;
   updateGoatmanVoice();
   if(shake>0) shake-=dt; if(flash>0) flash-=dt*1.5;
-  if(mode==='play'){ update(dt); if(mode==='play'){ drawWorld(); retro(L.ci,glitchLevel()); drawRetroOverlay(); if(L.restoreFade>0){ ctx.fillStyle=`rgba(0,0,0,${clamp(L.restoreFade/1.2,0,1)})`; ctx.fillRect(0,0,VW,VH); } updateHUD(); } }
+  if(mode==='play'){ update(dt); if(mode==='play'){ drawFirstPersonWorld(); retro(L.ci,glitchLevel()); drawRetroOverlay(); if(L.restoreFade>0){ ctx.fillStyle=`rgba(0,0,0,${clamp(L.restoreFade/1.2,0,1)})`; ctx.fillRect(0,0,VW,VH); } updateHUD(); } }
   else if(mode==='scare'){ scareT-=dt; drawScare(1.8-scareT); if(scareT<=0) deathScreen(); }
   else if(!L){ drawTitle(); retro(0,(clock%9)<.5?.45:.04); }
   else if(portrait) drawPortrait(portrait.canvas,portrait.v,portrait.lit);

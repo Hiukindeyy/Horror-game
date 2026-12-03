@@ -52,6 +52,18 @@ function newLevel(ci,cp){
     m:null, noises:[], thrown:null, vy:[], vyDone:!!(cp&&cp.vyDone), vySpawned:false, follower:null, grace:C.grace*(progress.easy?1.5:1), lureT:rnd(14,24), ev:null, evT:rnd(20,30), caption:null, msg:null, decoyEyes:null, eyeT:12 };
   if(cp&&cp.at&&Number.isFinite(cp.at.x)&&Number.isFinite(cp.at.y)){ L.p.x=cp.at.x; L.p.y=cp.at.y; L.grace=7; }
   spawnMonster(true);
+  if(!(cp&&Number.isFinite(cp.angle))){
+    let bestDistance=-1;
+    for(let i=0;i<32;i++){
+      const angle=i*Math.PI*2/32, dx=Math.cos(angle), dy=Math.sin(angle);
+      let distance=0;
+      for(let d=4;d<=160;d+=4){
+        if(SOLID.has(tileAt(Math.floor((L.p.x+dx*d)/T),Math.floor((L.p.y+dy*d)/T)))) break;
+        distance=d;
+      }
+      if(distance>bestDistance){ bestDistance=distance; L.p.ang=angle; }
+    }
+  }
   if(cp&&cp.chose){ L.chose=cp.chose; if(cp.chose!=='alone') L.follower={x:L.p.x,y:L.p.y,trail:[]}; }
   if(L.got>=C.need) completeCollection(true);
 }
@@ -218,6 +230,7 @@ function updatePlayer(dt){
   else p.breath=Math.min(100,p.breath+22*dt);
   let ix=(keys.right?1:0)-(keys.left?1:0), iy=(keys.down?1:0)-(keys.up?1:0);
   if(p.hidden){ p.moving=false; p.stamina=Math.min(100,p.stamina+16*dt); return; }
+  p.ang+=((keys.turnRight?1:0)-(keys.turnLeft?1:0))*2.4*dt;
   p.moving=!!(ix||iy);
   const sneak=keys.sneak||p.holding;
   if(p.tired&&p.stamina>35) p.tired=false;
@@ -228,9 +241,11 @@ function updatePlayer(dt){
     const len=Math.hypot(ix,iy); ix/=len; iy/=len;
     const underfoot=tileAt(Math.floor(p.x/T),Math.floor(p.y/T));
     const sp=(run?102:sneak?31:p.tired?44:60)*(underfoot==='F'?.72:1)*dt;
+    const forward=-iy, strafe=ix;
+    const dx=Math.cos(p.ang)*forward-Math.sin(p.ang)*strafe;
+    const dy=Math.sin(p.ang)*forward+Math.cos(p.ang)*strafe;
     const before={x:p.x,y:p.y};
-    move(p,ix*sp,0,4); move(p,0,iy*sp,4);
-    if(mouse.t<=0) p.ang+=angDiff(Math.atan2(iy,ix),p.ang)*Math.min(1,dt*12);
+    move(p,dx*sp,0,4); move(p,0,dy*sp,4);
     if(dist(before,p)>.05){
       p.stepT-=dt;
       const under=tileAt(Math.floor(p.x/T),Math.floor(p.y/T));
@@ -245,7 +260,6 @@ function updatePlayer(dt){
     }
   }
   if(dt>0){ p.vx=(p.x-startX)/dt; p.vy=(p.y-startY)/dt; }
-  if(mouse.t>0){ mouse.t-=dt; const cam=camera(); p.ang=Math.atan2(mouse.y+cam.y-p.y,mouse.x+cam.x-p.x); }
   // tự nhặt pin và đá
   for(const b of L.bats) if(!b.got&&Math.hypot(b.x*T+8-p.x,b.y*T+8-p.y)<11){ b.got=true; p.battery=Math.min(100,p.battery+45); GameAudio.rustle(); say('+ Battery (flashlight recharged)'); saveCheckpoint('item',{force:true}); }
   for(const s of L.rocks) if(!s.got&&p.stones<5&&Math.hypot(s.x*T+8-p.x,s.y*T+8-p.y)<11){ s.got=true; p.stones++; GameAudio.rustle(); say('+ Rock (Q to throw)'); saveCheckpoint('item',{force:true}); }
