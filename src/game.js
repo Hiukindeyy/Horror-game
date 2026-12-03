@@ -38,6 +38,7 @@ function audioSurfaceForTile(tile){
 
 /* ---------- tạo màn ---------- */
 function newLevel(ci,cp){
+  clearLightFreezeState();
   const C=CHAPTERS[ci], map=makeMap(ci), r=rng((Math.random()*1e9)|0);
   const items=cp&&Array.isArray(cp.items)?cp.items.map(i=>({...i})):spread(map,C.need,r,[map.start,map.exit],11).map(p=>({x:p.x,y:p.y,got:false}));
   const bats=cp&&Array.isArray(cp.bats)?cp.bats.map(i=>({...i})):spread(map,C.batteries,r,[map.start,...items],6).map(p=>({x:p.x,y:p.y,got:false}));
@@ -48,22 +49,10 @@ function newLevel(ci,cp){
   const sideQuest=side?(cp&&cp.sideQuest?{...cp.sideQuest}:{accepted:false,turnedIn:false}):null;
   L={ ci,C,map,items,bats,rocks, got:items.filter(i=>i.got).length, escape:false, time:cp&&Number.isFinite(cp.time)?cp.time:0,
     sideCharacter,sideItems,sideQuest,
-    p:{x:map.start.x*T+8,y:map.start.y*T+8,ang:-.6,vx:0,vy:0,battery:100,light:true,stamina:100,stones:cp&&Number.isFinite(cp.stonesHeld)?clamp(cp.stonesHeld,0,5):1,breath:100,hidden:null,holding:false,gasp:0,tired:false,stepT:0,moving:false},
+    p:{x:map.start.x*T+8,y:map.start.y*T+8,ang:-.6,pitch:0,vx:0,vy:0,battery:100,light:true,stamina:100,stones:cp&&Number.isFinite(cp.stonesHeld)?clamp(cp.stonesHeld,0,5):1,breath:100,hidden:null,holding:false,gasp:0,tired:false,stepT:0,moving:false},
     m:null, noises:[], thrown:null, vy:[], vyDone:!!(cp&&cp.vyDone), vySpawned:false, follower:null, grace:C.grace*(progress.easy?1.5:1), lureT:rnd(14,24), ev:null, evT:rnd(20,30), caption:null, msg:null, decoyEyes:null, eyeT:12 };
   if(cp&&cp.at&&Number.isFinite(cp.at.x)&&Number.isFinite(cp.at.y)){ L.p.x=cp.at.x; L.p.y=cp.at.y; L.grace=7; }
   spawnMonster(true);
-  if(!(cp&&Number.isFinite(cp.angle))){
-    let bestDistance=-1;
-    for(let i=0;i<32;i++){
-      const angle=i*Math.PI*2/32, dx=Math.cos(angle), dy=Math.sin(angle);
-      let distance=0;
-      for(let d=4;d<=160;d+=4){
-        if(SOLID.has(tileAt(Math.floor((L.p.x+dx*d)/T),Math.floor((L.p.y+dy*d)/T)))) break;
-        distance=d;
-      }
-      if(distance>bestDistance){ bestDistance=distance; L.p.ang=angle; }
-    }
-  }
   if(cp&&cp.chose){ L.chose=cp.chose; if(cp.chose!=='alone') L.follower={x:L.p.x,y:L.p.y,trail:[]}; }
   if(L.got>=C.need) completeCollection(true);
 }
@@ -162,6 +151,7 @@ function applyCheckpoint(data){
 }
 function checkpointIsSafe(){
   if(!L||mode!=='play'||!L.p||!L.m||L.dead||L.transition||scareT>0) return false;
+  if(L.C.lightFreeze.enabled&&dist(L.m,L.p)<=L.C.lightFreeze.maxRange) return false;
   if(L.p.hidden||L.ev||L.m.state==='chase'||dist(L.m,L.p)<190) return false;
   return true;
 }
@@ -171,7 +161,7 @@ function farTile(from,minPx){
 }
 function spawnMonster(initial){
   const s=farTile(L.p,230);
-  L.m={x:s.x*T+8,y:s.y*T+8,ang:0,state:'roam',path:[],target:null,wait:0,notice:0,lost:0,search:0,repath:0,stepT:0,stun:0,sawHide:false,sniff:0};
+  L.m={x:s.x*T+8,y:s.y*T+8,ang:0,state:'roam',path:[],target:null,wait:0,notice:0,lost:0,search:0,repath:0,stepT:0,stun:0,sawHide:false,sniff:0,lightSample:false,lightSampleTime:0,lightHeld:false,lightMode:'off',lightReleaseElapsed:0,lightDucked:false,lightGlitchT:0,currentSpeed:0};
 }
 
 /* ---------- lưới ---------- */
@@ -228,9 +218,13 @@ function updatePlayer(dt){
   p.holding=holding;
   if(p.holding){ p.breath-=(progress.easy?11:16)*dt; if(p.breath<=0){ p.breath=0; p.holding=false; GameAudio.holdBreath(false); p.gasp=2.2; say('You gasp for air!'); makeNoise(p.x,p.y,120); } }
   else p.breath=Math.min(100,p.breath+22*dt);
-  let ix=(keys.right?1:0)-(keys.left?1:0), iy=(keys.down?1:0)-(keys.up?1:0);
+  if(keys.turnL) p.ang-=dt*2.35;
+  if(keys.turnR) p.ang+=dt*2.35;
+  p.ang=Math.atan2(Math.sin(p.ang),Math.cos(p.ang));
+  const fwdV=(keys.up?1:0)-(keys.down?1:0), strV=(keys.right?1:0)-(keys.left?1:0);
+  const dirC=Math.cos(p.ang), dirS=Math.sin(p.ang);
+  let ix=dirC*fwdV-dirS*strV, iy=dirS*fwdV+dirC*strV;
   if(p.hidden){ p.moving=false; p.stamina=Math.min(100,p.stamina+16*dt); return; }
-  p.ang+=((keys.turnRight?1:0)-(keys.turnLeft?1:0))*2.4*dt;
   p.moving=!!(ix||iy);
   const sneak=keys.sneak||p.holding;
   if(p.tired&&p.stamina>35) p.tired=false;
@@ -241,17 +235,16 @@ function updatePlayer(dt){
     const len=Math.hypot(ix,iy); ix/=len; iy/=len;
     const underfoot=tileAt(Math.floor(p.x/T),Math.floor(p.y/T));
     const sp=(run?102:sneak?31:p.tired?44:60)*(underfoot==='F'?.72:1)*dt;
-    const forward=-iy, strafe=ix;
-    const dx=Math.cos(p.ang)*forward-Math.sin(p.ang)*strafe;
-    const dy=Math.sin(p.ang)*forward+Math.cos(p.ang)*strafe;
     const before={x:p.x,y:p.y};
-    move(p,dx*sp,0,4); move(p,0,dy*sp,4);
+    move(p,ix*sp,0,4); move(p,0,iy*sp,4);
+    if(mouse.t<=0) p.ang+=angDiff(Math.atan2(iy,ix),p.ang)*Math.min(1,dt*12);
     if(dist(before,p)>.05){
       p.stepT-=dt;
       const under=tileAt(Math.floor(p.x/T),Math.floor(p.y/T));
       if(p.stepT<=0){
         p.stepT=run?.24:sneak?.62:.4;
         let noiseRadius;
+        if(run){ const mm=memory(); if(mm.runs<99999) mm.runs++; }
         if(under==='t'&&!sneak){ noiseRadius=run?190:130; GameAudio.branchSnap(0,noiseRadius/190); makeNoise(p.x,p.y,noiseRadius); caption('*SNAP* — you stepped on a dry branch',1.6); }
         else if(under==='F'){ noiseRadius=sneak?15:run?110:36; if(!sneak) makeNoise(p.x,p.y,noiseRadius); if(Math.random()<.14) caption('The corn rustles around you.',1.4); }
         else { noiseRadius=run?145:sneak?15:62; makeNoise(p.x,p.y,noiseRadius,sneak); }
@@ -260,6 +253,7 @@ function updatePlayer(dt){
     }
   }
   if(dt>0){ p.vx=(p.x-startX)/dt; p.vy=(p.y-startY)/dt; }
+
   // tự nhặt pin và đá
   for(const b of L.bats) if(!b.got&&Math.hypot(b.x*T+8-p.x,b.y*T+8-p.y)<11){ b.got=true; p.battery=Math.min(100,p.battery+45); GameAudio.rustle(); say('+ Battery (flashlight recharged)'); saveCheckpoint('item',{force:true}); }
   for(const s of L.rocks) if(!s.got&&p.stones<5&&Math.hypot(s.x*T+8-p.x,s.y*T+8-p.y)<11){ s.got=true; p.stones++; GameAudio.rustle(); say('+ Rock (Q to throw)'); saveCheckpoint('item',{force:true}); }
@@ -290,6 +284,7 @@ function doInteract(){
   if(a.type==='hide'){
     m.sawHide=m.state==='chase'&&m.lost<.15&&dist(m,p)<95;
     p.hidden={x:a.x,y:a.y,c:a.c,fromX:p.x,fromY:p.y}; p.x=a.x; p.y=a.y; p.lightBefore=p.light; p.light=false; GameAudio.hide();
+    const mm=memory(); mm.hides[a.c]=(mm.hides[a.c]||0)+1; persist();
     say(m.sawHide?'It SAW you go in!':'Hidden. Hold SPACE to hold your breath when it’s close.');
   } else if(a.type==='unhide'){ p.x=p.hidden.fromX; p.y=p.hidden.fromY; p.hidden=null; p.light=p.lightBefore&&p.battery>0; GameAudio.rustle(); }
   else if(a.type==='item'){
@@ -375,7 +370,7 @@ function canSee(m,p){
 }
 function pickRoam(){
   const m=L.m, p=L.p, t=tuning(); let q;
-  if(Math.random()<t.track){ const near=L.map.open.filter(o=>Math.hypot(o.x*T-p.x,o.y*T-p.y)<110); q=near[Math.random()*near.length|0]; }
+  if(Math.random()<Math.min(1,t.track+Math.min(.18,memory().deaths*.03))){ const near=L.map.open.filter(o=>Math.hypot(o.x*T-p.x,o.y*T-p.y)<110); q=near[Math.random()*near.length|0]; }
   if(!q) q=farTile(m,120);
   m.target={x:q.x*T+8,y:q.y*T+8}; m.path=findPath(m,m.target);
 }
@@ -405,10 +400,13 @@ function nextSearchTarget(m){
     if(m.checkedHides.includes(key)) continue;
     m.checkedHides.push(key);
     const spots=SOLID.has(tile)?[[x,y-1],[x+1,y],[x,y+1],[x-1,y]]:[[x,y]];
-    for(const [sx,sy] of spots) if(!SOLID.has(tileAt(sx,sy))) hides.push({x:sx*T+8,y:sy*T+8});
+    for(const [sx,sy] of spots) if(!SOLID.has(tileAt(sx,sy))){
+      const habit=memory().hides[tile]||0;
+      hides.push({x:sx*T+8,y:sy*T+8,w:habit*9});
+    }
   }
   if(hides.length){
-    hides.sort((a,b)=>dist(m,a)-dist(m,b));
+    hides.sort((a,b)=>(dist(m,a)-a.w)-(dist(m,b)-b.w));
     return hides[0];
   }
   const step=m.searchStep++, radius=24+(Math.floor(step/8)%3)*24, angle=(step%8)*Math.PI/4;
@@ -437,15 +435,99 @@ function beginChase(){
   const m=L.m; if(m.state==='chase') return;
   m.state='chase'; m.lost=0; m.lastSeen={x:L.p.x,y:L.p.y}; m.target={x:L.p.x,y:L.p.y}; m.repath=0; m.notice=1; shake=.35; caption('IT SEES YOU. RUN!',2);
 }
+/* Chỉ áp dụng trong chương bật cơ chế: đèn ghìm tốc độ nhưng không dừng nó. */
+function beamOnGoat(){
+  const p=L&&L.p, m=L&&L.m;
+  if(!p||!m||L.grace>0||!p.light||p.battery<=0||p.hidden) return false;
+  return dist(m,p)<L.C.lightFreeze.maxRange&&Math.abs(angDiff(Math.atan2(m.y-p.y,m.x-p.x),p.ang))<.5&&los(p,m);
+}
+function resetLightFreeze(m,cfg){
+  if(!m||!cfg) return;
+  if(m.lightDucked){ GameAudio.unduck(cfg.unduckTime); m.lightDucked=false; }
+  m.lightSample=false; m.lightSampleTime=0; m.lightHeld=false; m.lightMode='off';
+  m.lightReleaseElapsed=0; m.lightGlitchT=0; m.currentSpeed=0;
+}
+function clearLightFreezeState(){
+  if(L&&L.m&&L.C.lightFreeze) resetLightFreeze(L.m,L.C.lightFreeze);
+}
+function updateLightFreeze(dt,cfg){
+  const m=L.m, rawLit=beamOnGoat();
+  if(rawLit!==m.lightSample){ m.lightSample=rawLit; m.lightSampleTime=0; }
+  else m.lightSampleTime+=dt;
+  if(rawLit!==m.lightHeld&&m.lightSampleTime>=cfg.debounce){
+    m.lightHeld=rawLit;
+    m.lightReleaseElapsed=0;
+    if(rawLit){
+      m.lightMode='held'; m.lightGlitchT=0;
+      GameAudio.duck(cfg.duckLevel,cfg.duckTime); m.lightDucked=true;
+    }else{
+      m.lightMode='warning'; m.lightGlitchT=cfg.glitchDuration;
+      if(m.lightDucked){ GameAudio.unduck(cfg.unduckTime); m.lightDucked=false; }
+      GameAudio.branchSnap(0,cfg.releaseCueVolume);
+      GameAudio.setThreat(cfg.releaseThreat);
+    }
+  }
+  if(m.lightHeld){
+    m.lightMode='held';
+    L.p.battery=Math.max(0,L.p.battery-dt*cfg.holdBatteryDrain);
+    return cfg.creepMult;
+  }
+  if(m.lightMode==='warning'){
+    m.lightReleaseElapsed+=dt;
+    if(m.lightReleaseElapsed>=cfg.reactionDelay){ m.lightMode='ramp'; m.lightReleaseElapsed=0; }
+    return cfg.creepMult;
+  }
+  if(m.lightMode==='ramp'){
+    m.lightReleaseElapsed+=dt;
+    const ramp=clamp(m.lightReleaseElapsed/cfg.lungeRamp,0,1);
+    if(ramp>=1){ m.lightMode='lunge'; return cfg.lungeMult; }
+    return cfg.creepMult+(cfg.lungeMult-cfg.creepMult)*ramp;
+  }
+  return m.lightMode==='lunge'?cfg.lungeMult:1;
+}
+/* Trí nhớ của Goatman: nó học cách bạn chơi qua các lần chết. */
+function memory(){
+  if(!progress.mem||typeof progress.mem!=='object') progress.mem={hides:{b:0,l:0,c:0},runs:0,deaths:0};
+  const mm=progress.mem; if(!mm.hides||typeof mm.hides!=='object') mm.hides={b:0,l:0,c:0};
+  if(!Number.isFinite(mm.runs)) mm.runs=0;
+  if(!Number.isFinite(mm.deaths)) mm.deaths=0;
+  return mm;
+}
 function updateMonster(dt){
   const m=L.m, p=L.p, t=tuning();
-  if(L.grace>0){ L.grace-=dt; return; }
-  if(m.stun>0){ m.stun-=dt; return; }
+  const lightConfig=L.C.lightFreeze;
+  let chaseMultiplier=1;
+  if(lightConfig.enabled){
+    if(m.lightGlitchT>0) m.lightGlitchT=Math.max(0,m.lightGlitchT-dt);
+    const lightActive=m.state==='chase'&&!p.hidden&&L.grace<=0&&m.stun<=0;
+    if(lightActive) chaseMultiplier=updateLightFreeze(dt,lightConfig);
+    else resetLightFreeze(m,lightConfig);
+    if(L.grace>0){ L.grace-=dt; return; }
+    if(m.stun>0){ m.stun-=dt; return; }
+  }else{
+    if(L.grace>0){ L.grace-=dt; m.frozen=false; return; }
+    if(m.stun>0){ m.stun-=dt; return; }
+    if(beamOnGoat()){
+      if(!m.frozen){ m.frozen=true; m.freezeT=0; m.path=[]; m.notice=1; }
+      m.freezeT+=dt;
+      p.battery=Math.max(0,p.battery-dt*lightConfig.holdBatteryDrain);
+      if(!L.freezeHint){
+        L.freezeHint=true;
+        caption('It FREEZES in your light. Keep the beam on it — the battery is draining fast.',4.4);
+        GameAudio.creak(0,.5);
+      }
+      m.currentSpeed=0;
+      return;
+    }
+    if(m.frozen){ m.frozen=false; m.notice=Math.min(1,(m.notice||0)+.3); m.repath=0; }
+  }
   const sees=canSee(m,p);
   if(m.state!=='chase'){
     if(sees){ const d=dist(m,p); m.notice+=dt/t.notice*(d<45?2.2:1); m.ang+=angDiff(Math.atan2(p.y-m.y,p.x-m.x),m.ang)*Math.min(1,dt*3); if(m.notice>=1) beginChase(); }
     else m.notice=Math.max(0,m.notice-dt*.7);
   }
+  const chaseSpeed=t.chase*chaseMultiplier;
+  m.currentSpeed=m.state==='chase'?chaseSpeed:0;
   // khi đang trốn: nín thở nếu nó ở gần
   if(p.hidden&&m.state!=='chase'){
     const d=dist(m,p);
@@ -467,9 +549,9 @@ function updateMonster(dt){
       const clue=chaseNoise(m);
       if(clue) m.target={x:clue.x,y:clue.y};
     }
-    m.repath-=dt; if(m.repath<=0){ m.repath=.28; m.path=findPath(m,m.target); }
-    if(!m.path.length&&!p.hidden&&sees){ const d=dist(m,p)||1; move(m,(p.x-m.x)/d*t.chase*dt,(p.y-m.y)/d*t.chase*dt,3); }
-    else follow(dt,t.chase);
+    m.repath-=dt; if(m.repath<=0){ m.repath=.28; if(!m.target) m.target={x:p.x,y:p.y}; m.path=findPath(m,m.target); }
+    if(!m.path.length&&!p.hidden&&sees){ const d=dist(m,p)||1; move(m,(p.x-m.x)/d*chaseSpeed*dt,(p.y-m.y)/d*chaseSpeed*dt,3); }
+    else follow(dt,chaseSpeed);
     if(p.hidden){
       if(m.sawHide&&dist(m,p)<24){ caught('It saw where you hid.'); return; }
       if(!m.sawHide&&m.lost>1.2){ startSearch(m.target,6); }

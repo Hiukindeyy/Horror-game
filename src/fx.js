@@ -32,31 +32,46 @@ function bloomPass(strength){
   ctx.globalCompositeOperation='source-over';
 }
 const hex=a=>a.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)));
-const RAMPS=[
-  ['#000000','#080c1c','#152242','#2c4264','#52707c','#8ea49a','#e4e6cc'],  // cầu: xanh đêm
-  ['#000000','#05100a','#0f2618','#22442a','#46663a','#86955c','#dfe3b4'],  // rừng: xanh rêu
-  ['#000000','#140c06','#2c1c0e','#4e331a','#7a5630','#b08e58','#ece0bc'],  // trại: nâu cũ
-  ['#000000','#101214','#23282b','#3d4547','#626c6c','#99a3a0','#e6eae4'],  // sương: xám
-  ['#000000','#12030c','#280a1c','#45162e','#6e2c42','#a8606a','#efd0c4'],  // hang: tím máu
-].map(hex);
+/* Bảng 16 màu nhiều sắc độ cho từng chương: đêm xanh, rêu, nâu, xương, hổ phách, đỏ.
+   Lọc bằng LUT 32³ nên vẫn nhanh như bảng ramp cũ nhưng giữ được màu cây cối/đồ vật. */
+const PALETTES=[
+  ['#05070c','#0a111c','#101a2a','#16263a','#1e3548','#254858','#2f6b5e','#14351f','#1d4a2a','#2a2016','#423122','#8a1e28','#d9a43c','#6f8a7a','#c9b489','#e7dcc4'],
+  ['#040705','#0a120c','#0f1e14','#16291b','#1e3a24','#284d2e','#336038','#3f7544','#2a1c12','#3f2c1b','#5c4328','#7a5c33','#8f2a22','#d8a13a','#9fb59a','#d9cfae'],
+  ['#080604','#120d08','#1c140c','#2a1e12','#3b2a19','#4f3a23','#65492c','#7d5c38','#3f4a26','#556534','#6f7f42','#8a2020','#d9a23c','#a9b59a','#cbb48c','#e6d9b8'],
+  ['#06080a','#0d1214','#161d1f','#222c2e','#303d3f','#415253','#55696a','#2c4033','#3a5442','#2a2118','#40342a','#5e4c34','#961f24','#d6a23e','#aab8ae','#e0e4da'],
+  ['#07040a','#0d0712','#150c1c','#201128','#2c1934','#3d2240','#4f2c4a','#63353c','#7a3f2c','#2a1c24','#3a2a1a','#6a4a2a','#a8263a','#e08a2c','#c9b79c','#7a5f8a'],
+];
+const PAL_LUT={};
+function paletteLUT(theme){
+  if(PAL_LUT[theme]) return PAL_LUT[theme];
+  const pal=PALETTES[theme]||PALETTES[0];
+  const rgb=pal.map(h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]);
+  const lut=new Uint8Array(32768*3);
+  for(let r=0;r<32;r++)for(let g=0;g<32;g++)for(let b=0;b<32;b++){
+    const rr=r*8+4, gg=g*8+4, bb=b*8+4;
+    let best=0, bd=1e9;
+    for(let i=0;i<rgb.length;i++){
+      const dr=rr-rgb[i][0], dg=gg-rgb[i][1], db=bb-rgb[i][2];
+      const d=dr*dr*.30+dg*dg*.59+db*db*.11;
+      if(d<bd){ bd=d; best=i; }
+    }
+    const o=((r<<10)|(g<<5)|b)*3, c=rgb[best];
+    lut[o]=c[0]; lut[o+1]=c[1]; lut[o+2]=c[2];
+  }
+  return PAL_LUT[theme]=lut;
+}
 const RED=hex(['#000000','#2c0306','#640a10','#a8141a','#e0302c','#ff7a60']);
 const AMBER=hex(['#000000','#2e1a02','#6c4208','#b87a10','#f0b020','#ffee80']);
 const MINT=hex(['#000000','#04241a','#0c5238','#1e9060','#58d090','#c8ffd8']);
 const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16-.5);
 
 function quantize(img,theme){
-  const d=img.data, base=RAMPS[theme];
+  const d=img.data, lut=paletteLUT(theme);
   for(let y=0,i=0;y<img.height;y++) for(let x=0;x<img.width;x++,i+=4){
-    const r=d[i], g=d[i+1], b=d[i+2], max=Math.max(r,g,b), sat=max-Math.min(r,g,b);
-    let ramp=base, v=(r*.3+g*.55+b*.15)/255;
-    // giữ lại màu tín hiệu: đỏ (nguy hiểm), vàng (mắt, đồ vật), xanh sáng (pin, lối ra)
-    if(sat>46&&r===max&&g<r*.5){ ramp=RED; v=r/255; }
-    else if(sat>90&&r===max&&g>=r*.5&&r>120){ ramp=AMBER; v=r/255; }
-    else if(sat>70&&g===max&&g>110){ ramp=MINT; v=g/255; }
-    else v=Math.pow(v,.6);
-    const n=ramp.length-1;
-    let k=Math.round(v*n+(v>.015?BAYER[(x&3)+(y&3)*4]*.9:0)); k=k<0?0:k>n?n:k;
-    const c=ramp[k]; d[i]=c[0]; d[i+1]=c[1]; d[i+2]=c[2]; d[i+3]=255;
+    const bd=BAYER[(x&3)+(y&3)*4]*11;
+    const r=Math.max(0,Math.min(255,d[i]+bd))|0, g=Math.max(0,Math.min(255,d[i+1]+bd))|0, b=Math.max(0,Math.min(255,d[i+2]+bd))|0;
+    const o=(((r>>3)<<10)|((g>>3)<<5)|(b>>3))*3;
+    d[i]=lut[o]; d[i+1]=lut[o+1]; d[i+2]=lut[o+2]; d[i+3]=255;
   }
 }
 
@@ -240,6 +255,13 @@ function drawRetroOverlay(){
   }
   if(e&&e.kind==='face'){ const el=e.dur-e.t; lowFace(Math.floor(el*9)+3,.9,true,el>.14); ctx.imageSmoothingEnabled=false; ctx.globalAlpha=.82; ctx.drawImage(faceC,0,0,VW,VH); ctx.globalAlpha=1; }
   if(e&&e.kind==='whisper'){ const text=tr(e.text); ctx.font='bold 20px VT323, monospace'; ctx.textAlign='center'; const jx=Math.round(rnd(-1,1)); ctx.fillStyle='#000'; ctx.fillText(text,e.x+jx+2,e.y+2); ctx.globalAlpha=clamp(Math.min(e.t,e.dur-e.t)*3,0,1); ctx.fillStyle='#e0302c'; ctx.fillText(text,e.x+jx,e.y); ctx.globalAlpha=1; ctx.textAlign='left'; }
+  const freeze=L.C.lightFreeze, m=L.m;
+  if(freeze.enabled&&m.lightGlitchT>0&&progress.fx!==false&&!progress.soft){
+    const alpha=clamp(m.lightGlitchT/freeze.glitchDuration,0,1)*freeze.glitchAlpha;
+    const y=Math.round((m.y-cam.y)/2)*2;
+    ctx.save(); ctx.globalAlpha=alpha; ctx.fillStyle='#d64a43'; ctx.fillRect(0,y,VW,freeze.glitchBandHeight);
+    ctx.fillStyle='#8ccbd0'; ctx.fillRect(0,y+freeze.glitchBandHeight,VW,freeze.glitchBandHeight); ctx.restore();
+  }
 }
 function tapeStamp(sec){
   const s=Math.floor(sec);   return `${(L.p.battery<25&&Math.floor(clock*2)%2)?'■':'▶'} ${tr('PLAY')}  ${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}  10/31/98`;

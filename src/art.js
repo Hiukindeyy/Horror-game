@@ -161,42 +161,96 @@ const VY_PAL=PALS.vy;
 const PEOPLE={};
 function personFrame(pal,dir,f){
   const key=pal.key+dir+f; if(PEOPLE[key]) return PEOPLE[key];
-  const [c,g]=mk(30,44); g.translate(15,40);
-  const SK='#e3b896', SS='#b78766', EY='#15101a';
-  const al=f===1?1:f===2?-1:0, ar=-al;
-  if(dir==='s'){
-    const sp=f===0?0:f===1?2:-2;
-    const leg=(x,lift,col,shade)=>{ R(g,col,x,-12,3,9-lift); R(g,shade,x,-12,1,9-lift); R(g,pal.b,x,-3-lift,4,3); R(g,pal.bl,x+1,-3-lift,2,1); };
-    leg(-3-sp,f===1?2:0,pal.ps,pal.ps); leg(0+sp,f===2?2:0,pal.p,pal.ps);
-    if(pal.long) R(g,pal.h,-6,-35,4,15);
-    if(pal.pack){ R(g,pal.pack,-7,-23,4,10); R(g,pal.packs,-7,-15,4,2); R(g,pal.packs,-7,-20,4,1); }
-    R(g,pal.j,-3,-24,7,13); R(g,pal.js,-3,-14,7,3); R(g,pal.jl,-3,-24,1,10); R(g,pal.sh,0,-25,3,2);
-    R(g,pal.js,-1+sp*.5,-23,3,10); R(g,pal.j,-1+sp*.5,-23,2,9); R(g,SK,-1+sp*.5,-13,3,2);
-    if(pal.torch){ R(g,'#7d848c',2+sp*.5,-14,6,2); R(g,'#aab1b9',2+sp*.5,-14,6,1); R(g,'#fff3b0',8+sp*.5,-14,1,2); }
-    R(g,SS,-1,-26,2,2);
-    R(g,SK,-3,-35,8,9); px(g,SK,5,-30); R(g,SS,-3,-29,1,3);
-    R(g,pal.h,-5,-37,10,4); R(g,pal.h,-5,-34,3,8); R(g,pal.hl,-3,-37,5,1); R(g,pal.h,2,-35,3,1);
-    R(g,EY,2,-32,1,2); R(g,'#8a4a3c',3,-28,2,1);
+  const [c,g]=mk(30,48); g.translate(15,44);
+  const SK='#e6bb95', SS='#bd8f6d', SKS='#8a6650', EY='#141019', LIP='#a5615c';
+  const st=f===1?1:f===2?-1:0;                       // chân: 1 trước, -1 sau
+  const back=dir==='u', side=dir==='s';
+  /* bóng mờ dưới chân */
+  g.globalAlpha=.3; E(g,'#000',0,2,7,2.2); g.globalAlpha=1;
+  /* ---- CHÂN ---- */
+  const leg=(x,sw,l,front)=>{
+    R(g,pal.ps,x-1,-13-l,4,10);                       // đùi (tối)
+    R(g,pal.p,x,-12-l,2,9);                            // đùi (sáng)
+    if(front&&side) R(g,pal.jl,x,-12-l,1,3);
+    R(g,pal.p,x,-4-l,3,3);                              // ống chân
+    R(g,pal.ps,x+2,-4-l,1,3);
+    R(g,'#2a211a',x,-2-l,3,1);                            // gấu quần
+    R(g,pal.b,x-1+sw,-3-l,4,3);                           // giày
+    R(g,pal.bl,x-1+sw,-3-l,4,1);                          // ánh sáng trên giày
+    R(g,'#0a0807',x-1+sw,-1-l,4,1);                        // đế
+  };
+  if(side){ leg(-3,st>0?1:0,st>0?1:0,false); leg(1,st<0?1:0,st<0?1:0,true); }
+  else { leg(-4,st>0?1:0,st>0?1:0,false); leg(0,st<0?1:0,st<0?1:0,true); }
+  /* ---- BA LÔ: chỉ thấy khi nhìn từ sau / ngang ---- */
+  if(pal.pack&&(back||side)){
+    const bx=side?-7:-3;
+    R(g,'#1d150c',bx-1,-22,7,10);                            // viền tối
+    R(g,pal.packs,bx,-21,5,8);
+    R(g,pal.pack,bx+1,-20,3,6);
+    R(g,pal.packs,bx+1,-22,3,2); R(g,pal.pack,bx+1,-22,3,1);      // cuộn trên
+    R(g,pal.packs,bx+1,-18,3,1); R(g,pal.packs,bx+1,-15,3,1);
+    R(g,'#9a7a44',bx+2,-17,2,1);                                // khóa
+  }
+  /* ---- THÂN: áo khoác ---- */
+  R(g,pal.js,-5,-25,10,13);
+  R(g,pal.j,-5,-25,8,13);
+  R(g,pal.jl,-5,-25,2,11);                                // viền sáng bên trái
+  R(g,pal.js,4,-24,1,11);                                  // viền tối bên phải
+  R(g,'#090a0d',0,-22,1,8);                                 // khóa kéo
+  R(g,pal.sh,-3,-26,6,2);                                    // cổ áo
+  R(g,pal.sh,-4,-25,2,1); R(g,pal.sh,2,-25,2,1);
+  R(g,pal.b,-5,-14,10,2);                                    // thắt lưng
+  R(g,'#b49a5e',0,-14,2,2);                                   // khóa lưng
+  R(g,pal.js,-4,-13,8,1);                                     // gấu áo
+  if(!side&&pal.pack&&!back){ R(g,pal.packs,-3,-25,1,8); R(g,pal.packs,2,-25,1,8); }   // quai ba lô phía trước
+  /* ---- TAY ---- */
+  const arm=(x,sw,front)=>{
+    R(g,front?pal.j:pal.js,x,-24,2,8);
+    R(g,pal.js,x+1,-24,1,8);
+    R(g,pal.js,x,-17,2,2);                                   // cổ tay
+    R(g,SK,x-1+sw,-16,3,2);                                    // bàn tay
+    R(g,SKS,x-1+sw,-15,3,1);
+  };
+  if(side) arm(3,st>0?-1:0,true);
+  else { arm(-8,st<0?-1:0,false); arm(5,st>0?1:0,true); }
+  /* ---- ĐÈN PIN TRÊN TAY ---- */
+  if(pal.torch){
+    if(side){ R(g,'#8c949c',4,-17,5,2); R(g,'#c9d2da',4,-17,5,1); R(g,'#fff6c0',8,-17,1,2); }
+    else { R(g,'#8c949c',5,-15,2,5); R(g,'#c9d2da',5,-15,2,1); R(g,'#fff6c0',5,-11,2,1); }
+  }
+  /* ---- ĐẦU ---- */
+  R(g,SS,-1,-27,2,2);                                        // cổ
+  if(side){
+    R(g,SS,-4,-33,9,8);
+    R(g,SK,-4,-34,8,8);
+    R(g,SS,-4,-26,8,1);                                       // cằm tối
+    R(g,EY,2,-30,1,2); R(g,'#f7edda',2,-30,1,1);
+    R(g,SKS,4,-28,2,1); R(g,LIP,3,-27,2,1);
+    R(g,SK,-5,-31,1,2);                                        // tai
+    R(g,pal.h,-5,-37,8,3); R(g,pal.hl,-3,-37,4,1);
+    R(g,pal.h,-6,-34,3,4);
+    if(pal.long){ R(g,pal.h,-7,-34,3,11); R(g,pal.hl,-5,-33,1,5); }
+    else { R(g,pal.h,-5,-33,1,2); }
   } else {
-    const leg=(x,lift)=>{ R(g,pal.p,x,-12,3,9-lift); R(g,pal.ps,x+2,-12,1,9-lift); R(g,pal.b,x,-3-lift,3,3); R(g,pal.bl,x,-3-lift,2,1); };
-    leg(-4,f===1?2:0); leg(1,f===2?2:0);
-    R(g,pal.j,-5,-24,10,13); R(g,pal.js,-5,-14,10,3); R(g,pal.jl,-5,-24,1,10);
-    if(dir==='d'){
-      R(g,pal.js,0,-22,1,9); R(g,pal.sh,-2,-25,4,2);
-      R(g,pal.j,-8,-23+al,3,10); R(g,pal.js,-6,-23+al,1,10); R(g,SK,-8,-13+al,3,2);
-      R(g,pal.j,5,-23+ar,3,10); R(g,pal.js,5,-23+ar,1,10); R(g,SK,5,-13+ar,3,2);
-      if(pal.torch){ R(g,'#7d848c',6,-14+ar,2,5); R(g,'#fff3b0',6,-9+ar,2,1); }
-      R(g,SS,-1,-26,2,2);
-      R(g,SK,-4,-35,8,9); R(g,pal.h,-5,-37,10,4); R(g,pal.h,-5,-34,2,5); R(g,pal.h,3,-34,2,5); R(g,pal.hl,-3,-37,4,1); R(g,pal.h,-2,-34,4,1);
-      if(pal.long){ R(g,pal.h,-5,-34,2,14); R(g,pal.h,3,-34,2,14); R(g,pal.hl,-5,-30,1,6); }
-      R(g,EY,-3,-31,1,2); R(g,EY,2,-31,1,2); R(g,'#8a4a3c',-1,-28,2,1); R(g,SS,-4,-29,1,2);
+    R(g,SS,-3,-33,9,8);
+    R(g,SK,-3,-34,8,8);
+    R(g,SS,-3,-26,8,1);
+    R(g,SK,-4,-31,1,2); R(g,SK,4,-31,1,2);                      // tai
+    if(!back){
+      R(g,EY,-2,-30,1,2); R(g,EY,1,-30,1,2);
+      R(g,'#f7edda',-2,-30,1,1); R(g,'#f7edda',1,-30,1,1);         // đốm sáng mắt
+      R(g,'#3a2a24',-2,-32,1,1); R(g,'#3a2a24',1,-32,1,1);           // lông mày
+      R(g,SKS,-1,-28,2,1);                                          // mũi
+      R(g,LIP,-1,-27,2,1);                                           // miệng
+      R(g,pal.h,-5,-37,10,3);                                        // tóc mái
+      R(g,pal.hl,-3,-37,5,1);
+      R(g,pal.h,-5,-34,2,3); R(g,pal.h,4,-34,2,3);
+      if(pal.long){ R(g,pal.h,-6,-34,2,8); R(g,pal.h,5,-34,2,8); R(g,pal.h,-6,-27,2,3); R(g,pal.h,5,-27,2,3); R(g,pal.hl,-4,-33,1,4); }
+      else { R(g,pal.h,-5,-34,1,2); R(g,pal.h,4,-34,1,2); }
     } else {
-      R(g,pal.j,-8,-23+al,3,10); R(g,pal.js,-8,-23+al,1,10); R(g,SK,-8,-13+al,3,2);
-      R(g,pal.j,5,-23+ar,3,10); R(g,pal.js,7,-23+ar,1,10); R(g,SK,5,-13+ar,3,2);
-      if(pal.pack){ R(g,pal.pack,-4,-23,8,10); R(g,pal.packs,-4,-15,8,2); R(g,pal.packs,-4,-20,8,1); R(g,pal.js,-5,-24,1,5); R(g,pal.js,4,-24,1,5); }
-      R(g,SS,-1,-26,2,2);
-      R(g,pal.h,-5,-37,10,12); R(g,pal.hl,-3,-37,4,1); R(g,pal.hl,-4,-33,1,4);
-      if(pal.long){ R(g,pal.h,-5,-36,10,17); R(g,pal.hl,-2,-30,1,8); }
+      R(g,pal.h,-5,-37,10,11);                                       // nhìn từ sau: tóc phủ kín
+      R(g,pal.hl,-3,-37,5,1); R(g,pal.hl,-4,-33,1,4);
+      if(pal.long){ R(g,pal.h,-6,-34,3,13); R(g,pal.h,4,-34,3,13); R(g,pal.hl,-5,-30,1,6); }
     }
   }
   outline(c);
@@ -207,7 +261,7 @@ function drawPerson(g,x,y,ang,walk,pal,s=1){
   const f=walk?[1,0,2,0][Math.floor(clock*8)%4]:0;
   const dir=up?'u':face!==0?'s':'d', fl=face<0?-1:1;
   g.save(); g.translate(Math.round(x),Math.round(y)); g.scale(fl*s,s);
-  g.drawImage(personFrame(pal,dir,f),-15,-36);
+  g.drawImage(personFrame(pal,dir,f),-15,-40);
   g.restore();
 }
 function drawPlayer(g,x,y,ang,walking){ drawPerson(g,x,y,ang,walking,PALS.me,1); }

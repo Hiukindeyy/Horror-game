@@ -1,10 +1,53 @@
 /* ====== GIAO DIỆN, ĐIỀU KHIỂN, MÀN HÌNH ====== */
-const keys={}, mouse={lastX:NaN};
+const keys={}, mouse={x:0,y:0,t:0};
+const fpsScreen=$('#screen');
+let pointerLook=false, dragLook=false, dragMoved=0, dragX=0, dragY=0, touchLook=null;
+document.addEventListener('pointerlockchange',()=>{ pointerLook=document.pointerLockElement===fpsScreen; });
+/* Kéo chuột để nhìn quanh — dùng được cả khi trình duyệt không cho pointer lock. */
+addEventListener('mousedown',e=>{
+  if(e.button!==0||pointerLook||mode!=='play'||!L||!L.p||e.target!==fpsScreen) return;
+  dragLook=true; dragMoved=0; dragX=e.clientX; dragY=e.clientY;
+});
+addEventListener('mouseup',()=>{ dragLook=false; });
+addEventListener('mousemove',e=>{
+  if(mode!=='play'||!L||!L.p) return;
+  if(pointerLook){
+    L.p.ang+=(e.movementX||0)*.0026;
+    L.p.pitch=clamp((L.p.pitch||0)-(e.movementY||0)*.0016,-.5,.5);
+    return;
+  }
+  if(!dragLook) return;
+  const dx=e.clientX-dragX, dy=e.clientY-dragY;
+  dragX=e.clientX; dragY=e.clientY; dragMoved+=Math.abs(dx)+Math.abs(dy);
+  L.p.ang+=dx*.0065;
+  L.p.pitch=clamp((L.p.pitch||0)-dy*.0035,-.5,.5);
+});
+/* Cảm ứng: kéo trên màn hình game để xoay 360°. */
+fpsScreen.addEventListener('touchstart',e=>{
+  if(mode!=='play'||!L||!L.p) return;
+  const t=e.touches[0]; if(t) touchLook={x:t.clientX,y:t.clientY};
+},{passive:true});
+fpsScreen.addEventListener('touchmove',e=>{
+  if(!touchLook||mode!=='play'||!L||!L.p) return;
+  const t=e.touches[0]; if(!t) return;
+  const dx=t.clientX-touchLook.x, dy=t.clientY-touchLook.y;
+  touchLook={x:t.clientX,y:t.clientY};
+  L.p.ang+=dx*.008;
+  L.p.pitch=clamp((L.p.pitch||0)-dy*.005,-.5,.5);
+  e.preventDefault();
+},{passive:false});
+fpsScreen.addEventListener('touchend',()=>{ touchLook=null; },{passive:true});
+fpsScreen.addEventListener('click',()=>{
+  if(mode!=='play'||!L||!L.p||pointerLook) return;
+  if(dragMoved>6){ dragMoved=0; return; }
+  try{ if(fpsScreen.requestPointerLock) fpsScreen.requestPointerLock(); }catch(e){}
+});
 let uiKey=null, portrait=null, scareT=0, scareReason='';
 let titleIdleTimer=0, titleScareTimer=0, titleFaceTimer=0, titleArtTimer=0, titleScareActive=false;
 let audioPrimed=false;
+let lightFreezeDebug=false;
 let goatmanAudioReady=Promise.resolve(false), goatmanVoiceHandle=null, goatmanVoiceOrigin=null, goatmanVoiceRequest=0;
-const KEYMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'turnLeft',KeyA:'left',ArrowRight:'turnRight',KeyD:'right',ShiftLeft:'run',ShiftRight:'run',KeyC:'sneak',Space:'breath'};
+const KEYMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'turnL',KeyA:'left',ArrowRight:'turnR',KeyD:'right',ShiftLeft:'run',ShiftRight:'run',KeyC:'sneak',Space:'breath'};
 const savedVolumes=progress.volumes&&typeof progress.volumes==='object'&&!Array.isArray(progress.volumes)?progress.volumes:{};
 function volumePercent(value){
   const n=Number(value);
@@ -66,7 +109,12 @@ function updateGameAudio(){
   if(!L||!L.m||!L.p){ GameAudio.setThreat(0); return; }
   const pos=GameAudio.spatial(L.m.x-L.p.x,L.m.y-L.p.y);
   const searching=L.m.state==='investigate'||L.m.state==='search';
-  const threat=L.m.state==='chase'?.65+.35*pos.gain:searching?.2+.2*pos.gain:0;
+  let threat=L.m.state==='chase'?.65+.35*pos.gain:searching?.2+.2*pos.gain:0;
+  const freeze=L.C.lightFreeze;
+  if(freeze.enabled&&L.m.state==='chase'){
+    if(L.m.lightHeld) threat=Math.min(threat,freeze.heldThreat);
+    else if(L.m.lightMode==='warning'||L.m.lightMode==='ramp'||L.m.lightMode==='lunge') threat=freeze.releaseThreat;
+  }
   GameAudio.setThreat(L.grace>0&&L.m.state!=='chase'?0:threat);
 }
 function clearKeys(){ for(const k in keys) keys[k]=false; if(audioPrimed) GameAudio.holdBreath(false); document.querySelectorAll('#pad button,.quick-slot').forEach(b=>b.classList.remove('held')); }
@@ -128,6 +176,7 @@ for(const event of ['pointerdown','pointermove','keydown','wheel','touchstart'])
   },{passive:true});
 }
 addEventListener('keydown',e=>{
+  if(e.code==='F3'){ e.preventDefault(); lightFreezeDebug=!lightFreezeDebug; return; }
   const formControlFocused=e.target instanceof HTMLSelectElement||(e.target instanceof HTMLInputElement&&e.target.type==='range');
   if(KEYMAP[e.code]&&(mode==='play'||e.code!=='Space')&&!formControlFocused) e.preventDefault();
   if(e.code==='KeyM'){ toggleMute(); return; }
@@ -146,14 +195,7 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{ if(KEYMAP[e.code]) keys[KEYMAP[e.code]]=false; if(e.code==='Space') GameAudio.holdBreath(false); });
 addEventListener('blur',()=>{ clearKeys(); if(mode==='play') pause(); });
-cv.addEventListener('pointermove',e=>{
-  if(e.pointerType!=='mouse'||!L||mode!=='play') return;
-  const r=cv.getBoundingClientRect();
-  const dx=e.movementX||e.clientX-mouse.lastX;
-  if(Number.isFinite(mouse.lastX)) L.p.ang+=dx/r.width*4;
-  mouse.lastX=e.clientX;
-});
-cv.addEventListener('pointerleave',()=>{ mouse.lastX=NaN; });
+cv.addEventListener('pointermove',e=>{ if(e.pointerType!=='mouse') return; const r=cv.getBoundingClientRect(); mouse.x=(e.clientX-r.left)/r.width*VW; mouse.y=(e.clientY-r.top)/r.height*VH; mouse.t=2.5; });
 
 for(const b of document.querySelectorAll('[data-hold]')){
   const k=b.dataset.hold;
@@ -219,6 +261,7 @@ function story(pages,sub,title,done,i=0,sceneIndex=-1){
   timer=setInterval(()=>{ if(!line.isConnected){ clearInterval(timer); return; } n+=1; line.textContent=text.slice(0,n); if(n>=text.length) clearInterval(timer); },26);
 }
 function showTitle(){
+  clearLightFreezeState();
   stopTitleIdleEvent();
   mode='title'; L=null; GameAudio.setThreat(0); document.body.classList.remove('playing'); document.body.classList.add('title-screen');
   const b=[];
@@ -285,7 +328,8 @@ function chapterSelect(){
   panel({title:'Chapters',buttons:b});
 }
 function howTo(back){
-  panel({title:'How to play',list:['Move: W/S forward and back, A/D strafe relative to where you look. Arrow up/down move; left/right turn. Run: hold SHIFT. Sneak: hold C.','E: pick up, hide, talk. F: flashlight. Q: throw a rock. SPACE: hold your breath.','Move the mouse to look around; the flashlight points where you look.','J: journal. ESC: pause. M: mute.','Red rings are its footsteps. Pink rings are the fake voice. A yellow bar over your head means it’s about to spot you.','The yellow arrow points to the nearest item. The green arrow points to the exit.','Every item you pick up makes it faster, sharper and more likely to hunt near you.'],buttons:[{label:'Back',back:true,fn:back}]});
+  panel({title:'How to play',list:['Move: WASD or arrow keys. Run: hold SHIFT. Sneak: hold C.','E: pick up, hide, talk. F: flashlight. Q: throw a rock. SPACE: hold your breath.','Move the mouse to aim your flashlight.','J: journal. ESC: pause. M: mute.','Red rings are its footsteps. Pink rings are the fake voice. A yellow bar over your head means it’s about to spot you.','In Chapter 3, during a chase, the flashlight slows it but does not stop it. When the beam leaves it (or you press F), it warns before lunging.',
+'The yellow arrow points to the nearest item. The green arrow points to the exit.','Every item you pick up makes it faster, sharper and more likely to hunt near you.'],buttons:[{label:'Back',back:true,fn:back}]});
 }
 function settings(back){
   panel({title:'Settings',lines:['Easy mode: it is slower and hears less. Your battery and breath last longer.'],extra:c=>{
@@ -391,7 +435,9 @@ function rejectVy(v){
 
 /* bị bắt */
 function caught(reason){
-  if(mode!=='play') return; mode='scare'; scareT=1.8; scareReason=reason; clearKeys(); GameAudio.jumpScare(1); playGoatmanVoice(); GameAudio.setThreat(0); document.body.classList.remove('playing');
+  if(mode!=='play') return; { const mm=memory(); mm.deaths++; persist(); }
+  clearLightFreezeState();
+  mode='scare'; scareT=1.8; scareReason=reason; clearKeys(); GameAudio.jumpScare(1); playGoatmanVoice(); GameAudio.setThreat(0); document.body.classList.remove('playing');
 }
 function deathScreen(){
   mode='panel'; const ci=L.ci, cp=L.cp;
@@ -402,7 +448,7 @@ function deathScreen(){
 }
 function relocate(){ const m=L.m; if(dist(m,L.p)<230){ const q=farTile(L.p,260); m.x=q.x*T+8; m.y=q.y*T+8; } L.grace=Math.max(L.grace,7); }
 function winChapter(){
-  if(mode!=='play') return; mode='panel'; document.body.classList.remove('playing'); GameAudio.setThreat(0);
+  if(mode!=='play') return; clearLightFreezeState(); mode='panel'; document.body.classList.remove('playing'); GameAudio.setThreat(0);
   SaveSystem.clear();
   const i=L.ci, C=L.C, mins=`${Math.floor(L.time/60)}m ${Math.floor(L.time%60)}s`;
   if(C.finale) return ending(L.chose||'alone',mins);
@@ -444,12 +490,28 @@ function updateHUD(){
   const cp=$('#caption'); cp.hidden=!L.caption; if(L.caption) setT('#caption',L.caption.text);
 }
 
+function drawLightFreezeDebug(){
+  if(!lightFreezeDebug||mode!=='play'||!L) return;
+  const m=L.m, cfg=L.C.lightFreeze;
+  const lines=[
+    `LIGHT FREEZE [F3] ${cfg.enabled?'ON':'OFF'}`,
+    `goatLit: ${beamOnGoat()}`,
+    `state: ${m.lightMode}`,
+    `speed: ${m.currentSpeed.toFixed(1)}  distance: ${dist(m,L.p).toFixed(1)}`
+  ];
+  ctx.save(); ctx.font='8px monospace'; ctx.textAlign='left'; ctx.textBaseline='top';
+  ctx.fillStyle='rgba(0,0,0,.82)'; ctx.fillRect(3,3,150,lines.length*11+6);
+  ctx.fillStyle='#f0e9d2'; lines.forEach((line,i)=>ctx.fillText(line,6,6+i*11));
+  ctx.restore();
+}
+
 let last=performance.now();
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000); last=now; clock+=dt;
   updateGoatmanVoice();
   if(shake>0) shake-=dt; if(flash>0) flash-=dt*1.5;
-  if(mode==='play'){ update(dt); if(mode==='play'){ drawFirstPersonWorld(); retro(L.ci,glitchLevel()); drawRetroOverlay(); if(L.restoreFade>0){ ctx.fillStyle=`rgba(0,0,0,${clamp(L.restoreFade/1.2,0,1)})`; ctx.fillRect(0,0,VW,VH); } updateHUD(); } }
+  if(progress.noShake) shake=0; if(progress.noFlash) flash=0;
+  if(mode==='play'){ update(dt); if(mode==='play'){ drawWorld(); retro(L.ci,glitchLevel()); drawRetroOverlay(); if(L.restoreFade>0){ ctx.fillStyle=`rgba(0,0,0,${clamp(L.restoreFade/1.2,0,1)})`; ctx.fillRect(0,0,VW,VH); } updateHUD(); drawLightFreezeDebug(); } }
   else if(mode==='scare'){ scareT-=dt; drawScare(1.8-scareT); if(scareT<=0) deathScreen(); }
   else if(!L){ drawTitle(); retro(0,(clock%9)<.5?.45:.04); }
   else if(portrait) drawPortrait(portrait.canvas,portrait.v,portrait.lit);
@@ -468,3 +530,6 @@ function applyLanguage(){
 }
 SaveSystem.configure({capture:captureCheckpoint,apply:applyCheckpoint,isSafe:checkpointIsSafe});
 applyLanguage(); applyFx(); showTitle(); requestAnimationFrame(frame);
+/* mất focus: nhả phím và tạm dừng, tránh chạy tiếp khi đang ở tab khác */
+window.addEventListener('blur',()=>{ clearKeys(); if(mode==='play') pause(); last=performance.now(); });
+document.addEventListener('visibilitychange',()=>{ last=performance.now(); if(document.hidden) clearKeys(); });

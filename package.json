@@ -1,0 +1,13 @@
+{
+  "name": "the-call-in-the-woods",
+  "private": true,
+  "type": "module",
+  "description": "Static browser game plus server-side helpers that call the Freebuff Developer API.",
+  "scripts": {
+    "build": "bash build.sh",
+    "chat": "node --env-file=.env server/chat.mjs"
+  },
+  "dependencies": {
+    "openai": "^7.68.0"
+  }
+}
