@@ -161,7 +161,7 @@ function farTile(from,minPx){
 }
 function spawnMonster(initial){
   const s=farTile(L.p,230);
-  L.m={x:s.x*T+8,y:s.y*T+8,ang:0,state:'roam',path:[],target:null,wait:0,notice:0,lost:0,search:0,repath:0,stepT:0,stun:0,sawHide:false,sniff:0,lightSample:false,lightSampleTime:0,lightHeld:false,lightMode:'off',lightReleaseElapsed:0,lightDucked:false,lightGlitchT:0,currentSpeed:0};
+  L.m={x:s.x*T+8,y:s.y*T+8,ang:0,state:'roam',path:[],target:null,wait:0,notice:0,lost:0,search:0,repath:0,stepT:0,stun:0,sawHide:false,sniff:0,lightSample:false,lightSampleTime:0,lightHeld:false,lightMode:'off',lightReleaseElapsed:0,lightDucked:false,lightGlitchT:0,currentSpeed:0,screamT:0,feintT:0,blinkT:0,breathT:0};
 }
 
 /* ---------- lưới ---------- */
@@ -253,7 +253,7 @@ function updatePlayer(dt){
     }
   }
   if(dt>0){ p.vx=(p.x-startX)/dt; p.vy=(p.y-startY)/dt; }
-
+  
   // tự nhặt pin và đá
   for(const b of L.bats) if(!b.got&&Math.hypot(b.x*T+8-p.x,b.y*T+8-p.y)<11){ b.got=true; p.battery=Math.min(100,p.battery+45); GameAudio.rustle(); say('+ Battery (flashlight recharged)'); saveCheckpoint('item',{force:true}); }
   for(const s of L.rocks) if(!s.got&&p.stones<5&&Math.hypot(s.x*T+8-p.x,s.y*T+8-p.y)<11){ s.got=true; p.stones++; GameAudio.rustle(); say('+ Rock (Q to throw)'); saveCheckpoint('item',{force:true}); }
@@ -428,12 +428,19 @@ function follow(dt,speed){
   if(d<=s){ m.x=n.x; m.y=n.y; m.path.shift(); } else { m.x+=dx/d*s; m.y+=dy/d*s; }
   if(d>.5) m.ang+=angDiff(Math.atan2(dy,dx),m.ang)*Math.min(1,dt*9);
   m.stepT-=dt;
-  if(m.stepT<=0){ m.stepT=clamp(17/speed,.18,.55); const dd=dist(m,L.p); if(dd<230){ const v=.34*(1-dd/230), pan=clamp((m.x-L.p.x)/130,-1,1); GameAudio.footstep(audioSurfaceForTile(tileAt(Math.floor(m.x/T),Math.floor(m.y/T))),'walk',pan,v); if(dd<190) L.noises.push({x:m.x,y:m.y,r:13,t:0,beast:true}); } }
+  if(m.stepT<=0){ m.stepT=clamp(17/speed,.18,.55); const dd=dist(m,L.p); if(dd<230){ const v=.34*(1-dd/230), pan=clamp((m.x-L.p.x)/130,-1,1); GameAudio.footstep(audioSurfaceForTile(tileAt(Math.floor(m.x/T),Math.floor(m.y/T))),m.state==='chase'?'run':'walk',pan,v); if(dd<190) L.noises.push({x:m.x,y:m.y,r:13,t:0,beast:true}); } }
   return !m.path.length;
 }
 function beginChase(){
   const m=L.m; if(m.state==='chase') return;
-  m.state='chase'; m.lost=0; m.lastSeen={x:L.p.x,y:L.p.y}; m.target={x:L.p.x,y:L.p.y}; m.repath=0; m.notice=1; shake=.35; caption('IT SEES YOU. RUN!',2);
+  m.state='chase'; m.lost=0; m.lastSeen={x:L.p.x,y:L.p.y}; m.repath=0; m.notice=1; shake=.35; caption('IT SEES YOU. RUN!',2);
+  m.screamT=1.15; m.feintT=3.4+Math.random()*4.2; m.wait=0;
+  /* cắt hướng: nó không lao thẳng mà vòng sang sườn rồi mới áp sát */
+  const side=Math.random()<.5?-1:1, off=60+Math.random()*55;
+  const tx=L.p.x+Math.cos(L.p.ang+side*Math.PI/2)*off, ty=L.p.y+Math.sin(L.p.ang+side*Math.PI/2)*off;
+  m.target=SOLID.has(tileAt(Math.floor(tx/T),Math.floor(ty/T)))?{x:L.p.x,y:L.p.y}:{x:tx,y:ty};
+  m.path=findPath(m,m.target);
+  GameAudio.roar(.85); playGoatmanVoice();
 }
 /* Chỉ áp dụng trong chương bật cơ chế: đèn ghìm tốc độ nhưng không dừng nó. */
 function beamOnGoat(){
@@ -495,6 +502,7 @@ function memory(){
 }
 function updateMonster(dt){
   const m=L.m, p=L.p, t=tuning();
+  if(m.screamT>0) m.screamT=Math.max(0,m.screamT-dt);
   const lightConfig=L.C.lightFreeze;
   let chaseMultiplier=1;
   if(lightConfig.enabled){
@@ -549,9 +557,16 @@ function updateMonster(dt){
       const clue=chaseNoise(m);
       if(clue) m.target={x:clue.x,y:clue.y};
     }
-    m.repath-=dt; if(m.repath<=0){ m.repath=.28; if(!m.target) m.target={x:p.x,y:p.y}; m.path=findPath(m,m.target); }
-    if(!m.path.length&&!p.hidden&&sees){ const d=dist(m,p)||1; move(m,(p.x-m.x)/d*chaseSpeed*dt,(p.y-m.y)/d*chaseSpeed*dt,3); }
-    else follow(dt,chaseSpeed);
+    /* thỉnh thoảng khựng lại nhìn rồi mới lao tiếp — không đoán trước được */
+    m.feintT=(m.feintT||0)-dt;
+    if(m.feintT<=0&&sees&&dist(m,p)>95&&Math.random()<dt*.4){ m.wait=.35+Math.random()*.6; m.feintT=3.2+Math.random()*4.2; }
+    if(m.wait>0){
+      m.wait-=dt; m.ang+=angDiff(Math.atan2(p.y-m.y,p.x-m.x),m.ang)*Math.min(1,dt*7);
+    } else {
+      m.repath-=dt; if(m.repath<=0){ m.repath=.28; if(!m.target) m.target={x:p.x,y:p.y}; m.path=findPath(m,m.target); }
+      if(!m.path.length&&!p.hidden&&sees){ const d=dist(m,p)||1; move(m,(p.x-m.x)/d*chaseSpeed*dt,(p.y-m.y)/d*chaseSpeed*dt,3); }
+      else follow(dt,chaseSpeed);
+    }
     if(p.hidden){
       if(m.sawHide&&dist(m,p)<24){ caught('It saw where you hid.'); return; }
       if(!m.sawHide&&m.lost>1.2){ startSearch(m.target,6); }
@@ -571,6 +586,22 @@ function updateMonster(dt){
     if(m.wait>0){ m.wait-=dt; m.ang+=dt*1.4; }
     else if(!m.path.length) pickRoam();
     else if(follow(dt,t.speed)&&Math.random()<.5) m.wait=rnd(.6,2);
+  }
+  /* ở gần: tiếng thở ướt đặc quánh */
+  m.breathT=(m.breathT||0)-dt;
+  if(m.state==='chase'&&dist(m,p)<95&&m.breathT<=0){ m.breathT=2.4+Math.random()*2; GameAudio.wetBreath(clamp(1-dist(m,p)/130,.15,1)); }
+  /* khuất tầm nhìn + ở xa: biến mất, rồi xuất hiện gần hơn kèm tiếng cành gãy */
+  m.blinkT=Math.max(0,(m.blinkT||0)-dt);
+  if(m.blinkT<=0&&L.grace<=0&&m.state!=='chase'&&!p.hidden&&dist(m,p)>200&&!los(p,m)){
+    m.blinkT=28+Math.random()*22;
+    /* 1/4 số lần: nó áp sát ngay sau lưng, chỉ còn tiếng thở và cành gãy */
+    const near=Math.random()<.25;
+    const q=farTile(p, near?(42+Math.random()*24):(110+Math.random()*70));
+    if(q&&!SOLID.has(tileAt(q.x,q.y))){
+      m.x=q.x*T+8; m.y=q.y*T+8; m.path=[]; m.state='investigate'; m.target={x:p.x,y:p.y}; m.path=findPath(m,m.target);
+      GameAudio.branchSnap(clamp((m.x-p.x)/150,-1,1),near?.85:.55); playGoatmanVoice();
+      if(near){ m.notice=.55; GameAudio.wetBreath(1); shake=Math.max(shake,.22); }
+    }
   }
   if(!p.hidden&&dist(m,p)<10.5) caught(m.state==='chase'?'It caught up with you.':'You walked right into it in the dark.');
 }

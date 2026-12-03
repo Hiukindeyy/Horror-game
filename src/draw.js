@@ -332,8 +332,61 @@ function drawBeamWarmth(px,py){
 const FPS_FOV=Math.PI/3;                       // 60°, kiểu FPS cũ
 const zbuf=new Float32Array(VW);
 const WALLTEX={}, BB={}, GOAT3D={};
+/* ---------- ATLAS KHUNG CẢNH: Blender render thật, lọc retro theo chương ----------
+   1 ảnh 4x2 ô 256px, mỗi ô lấy mẫu xuống 32px đúng như texture thập niên 90.
+   Có mẫu thật thì dùng, chưa tải xong thì vẽ texture thủ công cũ. */
+const SCENE_ATLAS_IMG=new Image(), ATLAS_TEX={};
+const ATLAS_COLS=4, ATLAS_ROWS=2;
+const ATLAS_SLOT={plank:0,bark:1,rock:2,rockfloor:3,grass:4,dirt:5,water:6,board:7};
+let sceneAtlasReady=false;
+if(typeof SCENE_ATLAS_SOURCE==='string'&&SCENE_ATLAS_SOURCE){
+  SCENE_ATLAS_IMG.onload=()=>{
+    sceneAtlasReady=true;
+    for(const k in WALLTEX) delete WALLTEX[k];
+    for(const k in GTEX) delete GTEX[k];
+    for(const k in ATLAS_TEX) delete ATLAS_TEX[k];
+  };
+  SCENE_ATLAS_IMG.src=SCENE_ATLAS_SOURCE;
+}
+function themeFactor(ci){
+  const hx=(THEME[ci]||THEME[0]).g[1];
+  const r=parseInt(hx.slice(1,3),16)/255, g2=parseInt(hx.slice(3,5),16)/255, b=parseInt(hx.slice(5,7),16)/255;
+  const l=(r*.3+g2*.59+b*.11)||.3;
+  return [.56+.44*(r/l),.56+.44*(g2/l),.56+.44*(b/l)];
+}
+function atlasCanvas(name,ci){
+  const key='a'+name+ci; if(ATLAS_TEX[key]) return ATLAS_TEX[key];
+  if(!sceneAtlasReady||!SCENE_ATLAS_IMG.naturalWidth) return null;
+  const slot=ATLAS_SLOT[name]; if(slot===undefined) return null;
+  const tw=SCENE_ATLAS_IMG.width/ATLAS_COLS, th=SCENE_ATLAS_IMG.height/ATLAS_ROWS;
+  const [c,g]=mk(32,32);
+  /* PS1: lấy texel gắt (nearest), không làm mượt ảnh atlas */
+  g.imageSmoothingEnabled=false;
+  g.drawImage(SCENE_ATLAS_IMG,(slot%ATLAS_COLS)*tw,Math.floor(slot/ATLAS_COLS)*th,tw,th,0,0,32,32);
+  const img=g.getImageData(0,0,32,32), d=img.data, f=themeFactor(ci);
+  /* giảm tông màu + dither Bayer + bẩn ở mép texel => chất texture 32px đời PS1 */
+  for(let y=0;y<32;y++) for(let x=0;x<32;x++){
+    const i=(y*32+x)*4, bd=BAYER[(x&3)+(y&3)*4]*17;
+    const edge=Math.min(x,y,31-x,31-y), k=edge<2?.7:(edge<4?.88:1);
+    const gr=(Math.sin(x*12.9898+y*78.233)*43758.5453)%1, grain=(gr-Math.floor(gr)-.5)*10;
+    for(let ch=0;ch<3;ch++){
+      let v=d[i+ch]*f[ch]+bd+grain;
+      v=Math.round(v/48)*48;               /* 6 mức sáng */
+      d[i+ch]=Math.max(0,Math.min(255,v*k));
+    }
+  }
+  g.putImageData(img,0,0);
+  return ATLAS_TEX[key]={canvas:c,data:d};
+}
+function wallAtlasName(ch,ci){ return ci===4?'rock':(ch==='#'||ch==='b')?'bark':'plank'; }
+function groundAtlasName(fam,ci){
+  if(ci===4&&(fam==='grass'||fam==='dirt')) return 'rockfloor';
+  return fam==='water'?'water':fam==='path'?'dirt':(fam==='bridge'||fam==='wood')?'board':'grass';
+}
 function wallTexture(ch,ci){
   const key=ch+ci; if(WALLTEX[key]) return WALLTEX[key];
+  const atl=atlasCanvas(wallAtlasName(ch,ci),ci);
+  if(atl) return WALLTEX[key]=atl.canvas;
   const [c,g]=mk(32,32), TH=THEME[ci]||THEME[0], r=rng(ch.charCodeAt(0)*977+ci*131+7);
   const rr=(a,b)=>a+(r()*(b-a+1)|0);
   const planks=(base,hi,lo,crack)=>{
@@ -506,6 +559,8 @@ function drawBillboards(horizon){
 const GTEX={};
 function groundTexture(fam,ci){
   const key=fam+ci; if(GTEX[key]) return GTEX[key];
+  const atl=atlasCanvas(groundAtlasName(fam,ci),ci);
+  if(atl) return GTEX[key]=atl.data;
   const [c,g]=mk(32,32), TH=THEME[ci]||THEME[0], r=rng(fam.length*911+ci*37+3);
   const rr=(a,b)=>a+(r()*(b-a+1)|0);
   if(fam==='water'){
@@ -534,6 +589,27 @@ function groundTexture(fam,ci){
   return GTEX[key]=g.getImageData(0,0,32,32).data;
 }
 let floorImg=null, floorCanvas=null, floorCtx=null;
+/* sương dày kiểu PS1: màn sương ở đường chân trời + vài lớp trôi ngang */
+function drawFog(horizon){
+  const band=ctx.createLinearGradient(0,horizon-VH*.34,0,horizon+VH*.5);
+  band.addColorStop(0,'rgba(10,16,20,0)');
+  band.addColorStop(.38,'rgba(14,22,26,.34)');
+  band.addColorStop(.55,'rgba(12,19,23,.42)');
+  band.addColorStop(1,'rgba(8,13,17,0)');
+  ctx.fillStyle=band; ctx.fillRect(0,0,VW,VH);
+  for(let i=0;i<4;i++){
+    const y=Math.round(horizon-VH*.26+i*VH*.13+Math.sin(clock*.27+i*1.7)*3);
+    const a=.028+i*.011+Math.sin(clock*.9+i)*.008;
+    ctx.fillStyle=`rgba(150,172,180,${Math.max(0,a).toFixed(3)})`;
+    ctx.fillRect(0,y,VW,5+i*3);
+  }
+  /* hạt sương lơ lửng gần camera */
+  for(let i=0;i<26;i++){
+    const x=(i*97+(clock*7|0)*(1+(i%3)))%VW, y=(i*41+(clock*11|0))%VH;
+    ctx.fillStyle='rgba(190,205,210,.10)'; ctx.fillRect(x,y,1,1);
+  }
+}
+
 function drawFloor(horizon){
   if(!floorCanvas){ floorCanvas=document.createElement('canvas'); floorCanvas.width=VW; floorCanvas.height=VH; floorCtx=floorCanvas.getContext('2d'); }
   if(!floorImg) floorImg=floorCtx.createImageData(VW,VH);
@@ -547,7 +623,7 @@ function drawFloor(horizon){
     const rowDist=posZ/Math.max(1,y-horizon);
     const dx=rowDist*planeX*2/VW, dy=rowDist*planeY*2/VW;
     let wx=ox+rowDist*(dirX-planeX), wy=oy+rowDist*(dirY-planeY);
-    const fog=Math.min(.8,rowDist/18), shade=(1-fog*.7)*(.42+.58*(VH-y)/Math.max(1,VH-horizon));
+    const fog=Math.min(.9,rowDist/13), shade=(1-fog*.72)*(.42+.58*(VH-y)/Math.max(1,VH-horizon));
     const row=y*VW*4;
     for(let x=0;x<VW;x++){
       const tx=Math.floor(wx), ty=Math.floor(wy), ch=tileAt(tx,ty);
@@ -618,7 +694,7 @@ function drawWorld(){
   const bearing=(wx,wy)=>wrap(Math.atan2(wy-p.y,wx-p.x)-p.ang);
   const projX=a=>VW/2+Math.tan(clamp(a,-1.2,1.2))/Math.tan(FPS_FOV/2)*(VW/2);
   const sky=ctx.createLinearGradient(0,-10,0,horizon);
-  sky.addColorStop(0,'#020307'); sky.addColorStop(.65,'#050a10'); sky.addColorStop(1,'#0a1418');
+  sky.addColorStop(0,'#020307'); sky.addColorStop(.62,'#080d12'); sky.addColorStop(1,'#182027');
   ctx.fillStyle=sky; ctx.fillRect(-10,-10,VW+20,horizon+10);
   const moon=bearing(3200,-2600);
   if(Math.abs(moon)<1.2){
@@ -674,9 +750,10 @@ function drawWorld(){
     wallX-=Math.floor(wallX);
     const texX=clamp(Math.floor(wallX*32),0,31);
     ctx.drawImage(wallTexture(ch,L.ci),texX,0,1,32,sx,top,1,lineH);
-    const fogA=Math.min(.88,perp/22)+(side?.1:0);
-    ctx.fillStyle=`rgba(1,2,6,${fogA.toFixed(3)})`; ctx.fillRect(sx,top,1,lineH);
+    const fogA=Math.min(.92,perp/13)+(side?.08:0);
+    ctx.fillStyle=`rgba(9,15,19,${fogA.toFixed(3)})`; ctx.fillRect(sx,top,1,lineH);
   }
+  drawFog(horizon);
   drawModels3d();
   drawBillboards(horizon);
   drawWeather(p.x,p.y);

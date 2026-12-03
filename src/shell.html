@@ -472,6 +472,34 @@ button:hover,button:focus-visible{
   opacity:.92;
   animation:portraitFlicker 5s steps(1,end) infinite;
 }
+.models #card{width:min(600px,100%)}
+.models #card h2{font-size:clamp(22px,3.4vw,30px);letter-spacing:.06em}
+.model-stage{
+  position:relative;
+  margin:12px 0 4px;
+  overflow:hidden;
+  border:1px solid #33403f;
+  background:#020405;
+  box-shadow:inset 0 0 50px #000,0 0 24px rgba(120,150,170,.08);
+}
+.model-stage::after{
+  position:absolute;
+  inset:0;
+  content:"";
+  pointer-events:none;
+  background:
+    repeating-linear-gradient(0deg,transparent 0 2px,rgba(255,255,255,.055) 2px 3px),
+    radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.55));
+}
+.model-canvas{
+  display:block;
+  width:100%;
+  height:auto;
+  image-rendering:pixelated;
+  filter:saturate(1.15) contrast(1.1);
+}
+.models .btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.models .btns button{width:100%}
 .title #card>p{
   z-index:1;
   grid-column:1;

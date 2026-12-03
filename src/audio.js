@@ -198,6 +198,7 @@ const GameAudio = (() => {
   }
 
   function branchSnap(pan = 0, vol = 0.25) {
+    if (!running()) return;
     noiseHit({ type: 'highpass', freq: 1800, vol, attack: 0.001, decay: 0.04, dest: bus.amb, pan });
     noiseHit({ time: now() + 0.03, type: 'lowpass', freq: 900, vol: vol * 0.6, decay: 0.08, dest: bus.amb, pan });
   }
@@ -339,6 +340,18 @@ const GameAudio = (() => {
     toneHit({ time: t, type: 'sine', freq: 76, freqEnd: 56, vol: 0.11 * k, attack: 0.18, decay: 0.48 });
   }
 
+  /* tiếng gào tổng hợp: màng rung thấp + họng rách + tiếng rít kim loại ở trên */
+  function roar(power = 1) {
+    if (!running()) return;
+    const k = (state.reduced ? 0.35 : 1) * power, t = now() + 0.01;
+    const base = 88 + Math.random() * 26;
+    noiseHit({ time: t, type: 'bandpass', freq: 700 + Math.random() * 500, freqEnd: 160, q: 0.9, vol: 0.32 * k, attack: 0.04, decay: 0.8 });
+    toneHit({ time: t, type: 'sawtooth', freq: base, freqEnd: base * 0.55, vol: 0.24 * k, attack: 0.03, decay: 0.9 });
+    toneHit({ time: t + 0.03, type: 'sawtooth', freq: base * 1.51, freqEnd: base * 0.82, vol: 0.16 * k, attack: 0.03, decay: 0.75 });
+    toneHit({ time: t + 0.06, type: 'square', freq: base * 2.7, freqEnd: base * 1.9, vol: 0.05 * k, attack: 0.02, decay: 0.5 });
+    toneHit({ time: t, type: 'sine', freq: 46, freqEnd: 28, vol: 0.38 * k, attack: 0.02, decay: 1.0 });
+  }
+
   // ---------- samples (Goatman voice etc.) ----------
   // src can be a URL or a data: URI. NOTE: fetch() of a local file does NOT work
   // when the page is opened via file://, so for the offline single-HTML build,
@@ -365,10 +378,11 @@ const GameAudio = (() => {
 
   // distance: 0 = right next to you, ~1 = far side of the screen, 3+ = very far.
   // Returns a handle: handle.update({pan, distance}) every frame, handle.stop().
-  function playPositional(name, { pan = 0, distance = 0, volume = 1, loop = false } = {}) {
+  function playPositional(name, { pan = 0, distance = 0, volume = 1, loop = false, rate = 1 } = {}) {
     const b = buffers[name];
     if (!running() || !b) return null;
     const src = ctx.createBufferSource(); src.buffer = b; src.loop = loop;
+    src.playbackRate.value = clamp(rate, .5, 1.8);
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
     const g = ctx.createGain();
     const pn = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
@@ -418,7 +432,7 @@ const GameAudio = (() => {
 
   return {
     init, setThreat, holdBreath, footstep, flashlight, rustle, hide,
-    rockThrow, rockImpact, swell, jumpScare, wetBreath, duck, unduck, creak, branchSnap,
+    rockThrow, rockImpact, swell, jumpScare, wetBreath, duck, unduck, creak, branchSnap, roar,
     loadBuffer, playPositional, spatial,
     setMuted, toggleMute, setMasterVolume, setVolume, setReducedScares, pause, resume,
     get threat() { return state.threat; },

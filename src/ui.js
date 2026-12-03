@@ -44,6 +44,7 @@ fpsScreen.addEventListener('click',()=>{
 });
 let uiKey=null, portrait=null, scareT=0, scareReason='';
 let titleIdleTimer=0, titleScareTimer=0, titleFaceTimer=0, titleArtTimer=0, titleScareActive=false;
+let reviewTimer=0, reviewWhich=2, reviewCanvas=null;
 let audioPrimed=false;
 let lightFreezeDebug=false;
 let goatmanAudioReady=Promise.resolve(false), goatmanVoiceHandle=null, goatmanVoiceOrigin=null, goatmanVoiceRequest=0;
@@ -90,7 +91,10 @@ function playGoatmanVoice(origin=null){
     const source=goatmanVoiceOrigin||L.m;
     if(!source) return;
     const pos=GameAudio.spatial(source.x-L.p.x,source.y-L.p.y);
-    const handle=GameAudio.playPositional('goatman',{pan:pos.pan,distance:pos.distance});
+    /* mỗi lần một cao độ khác + lớp gào tổng hợp bên dưới -> không còn một tiếng đơn điệu */
+    const rate=.84+Math.random()*.3;
+    const handle=GameAudio.playPositional('goatman',{pan:pos.pan,distance:pos.distance,rate});
+    GameAudio.roar(clamp(1-pos.distance*.5,.35,1));
     if(!handle) return;
     goatmanVoiceHandle=handle;
     handle.source.addEventListener('ended',()=>{
@@ -224,6 +228,7 @@ function panel({title,sub,lines=[],list,buttons=[],cls='',extra}){
     clearInterval(titleArtTimer); titleArtTimer=0;
     document.body.classList.remove('title-screen');
   }
+  if(!cls.includes('models')) stopModelReview();
   const o=$('#overlay'); o.hidden=false; o.className=cls; const c=$('#card'); c.innerHTML=''; portrait=null;
   const add=(tag,text,k)=>{ const e=document.createElement(tag); if(text!==undefined) e.textContent=text; if(k) e.className=k; c.appendChild(e); return e; };
   if(sub) add('div',tr(sub),'sub');
@@ -233,7 +238,9 @@ function panel({title,sub,lines=[],list,buttons=[],cls='',extra}){
   if(list){ const ul=add('ul'); for(const t of list){ const li=document.createElement('li'); li.textContent=tr(t); ul.appendChild(li); } }
   const w=add('div',undefined,'btns'); const els=[];
   for(const b of buttons){ const e=document.createElement('button'); e.type='button'; if(b.id) e.id=b.id; e.textContent=tr(b.label); e.disabled=!!b.disabled; e.onclick=()=>{ initGameAudio(); b.fn(); }; w.appendChild(e); els.push(e); }
-  let i=Math.max(0,els.findIndex(e=>!e.disabled)); const opened=performance.now();
+  let i=Math.max(0,buttons.findIndex(b=>b.sel));
+  if(!els[i]||els[i].disabled) i=Math.max(0,els.findIndex(e=>!e.disabled));
+  const opened=performance.now();
   const sel=()=>els.forEach((e,k)=>e.classList.toggle('sel',k===i));
   els.forEach((e,k)=>e.addEventListener('pointerenter',()=>{ i=k; sel(); })); sel(); c.scrollTop=0;
   uiKey=code=>{
@@ -263,6 +270,7 @@ function story(pages,sub,title,done,i=0,sceneIndex=-1){
 function showTitle(){
   clearLightFreezeState();
   stopTitleIdleEvent();
+  stopModelReview();
   mode='title'; L=null; GameAudio.setThreat(0); document.body.classList.remove('playing'); document.body.classList.add('title-screen');
   const b=[];
   if(SaveSystem.has()){
@@ -275,6 +283,7 @@ function showTitle(){
   }
   if(progress.unlocked>0) b.push({label:`Start Chapter ${Math.min(progress.unlocked,4)+1}`,fn:()=>beginChapter(Math.min(progress.unlocked,4),true)});
   b.push({id:'startGameButton',label:progress.unlocked?'New game':'Start game',fn:()=>beginChapter(0,true)});
+  b.push({label:'Character models',fn:()=>modelReview(2)});
   b.push({label:'Chapters',fn:chapterSelect});
   b.push({label:'How to play',fn:()=>howTo(showTitle)});
   b.push({label:'Settings',fn:()=>settings(showTitle)});
@@ -305,6 +314,42 @@ function showTitle(){
   paint();
   titleArtTimer=setInterval(paint,180);
   scheduleTitleIdleEvent();
+}
+/* ---------- xem lại model nhân vật ngay trong menu ---------- */
+function stopModelReview(){
+  clearInterval(reviewTimer); reviewTimer=0;
+  if(reviewCanvas){ restoreModelReview(); reviewCanvas=null; }
+}
+function modelReview(which=2){
+  stopModelReview();
+  reviewWhich=which;
+  const title=which===0?'The Goatman':which===1?'Vy':'Two of them';
+  const lines=which===0?
+    ['The Hunter. Animations: idle, walk, run, stalk, attack, stagger, scream.','Low-poly body: bone, second maw in the gut, torn rags.']:
+    which===1?
+    ['The Voice. Animations: idle, walk, run, fear.','Smaller than the Goatman on purpose: she is human.']:
+    ['Same palette, same light as in the woods.','The Goatman is taller. Vy is the one you came for.'];
+  mode='panel';
+  panel({sub:'CHARACTER MODELS',title,cls:'models',
+    extra:c=>{
+      const stage=document.createElement('div'); stage.className='model-stage';
+      const cv=document.createElement('canvas'); cv.width=VW; cv.height=VH; cv.className='model-canvas';
+      cv.setAttribute('role','img');
+      cv.setAttribute('aria-label',tr(which===0?'Low-poly Goatman model turning slowly':which===1?'Low-poly Vy model turning slowly':'Low-poly Goatman and Vy models turning slowly'));
+      stage.appendChild(cv); c.appendChild(stage);
+      reviewCanvas=cv;
+      const tick=()=>{ if(!cv.isConnected){ stopModelReview(); return; } drawModelReview(cv,reviewWhich); };
+      tick();
+      reviewTimer=setInterval(tick,60);
+    },
+    lines,
+    buttons:[
+      {label:'The Goatman',sel:which===0,fn:()=>modelReview(0)},
+      {label:'Vy',sel:which===1,fn:()=>modelReview(1)},
+      {label:'Both',sel:which===2,fn:()=>modelReview(2)},
+      {label:'Back',back:true,fn:()=>{ stopModelReview(); showTitle(); }}
+    ]});
+  document.body.classList.add('title-screen');   // giữ nền rừng tối phía sau
 }
 function continueCheckpoint(){
   stopTitleIdleEvent();
