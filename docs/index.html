@@ -7403,9 +7403,6 @@ function drawWorld(){
   /* ---- bóng tối kiểu ống kính đèn pin ---- */
   const lit=!!(p.light&&!p.hidden&&p.battery>0);
   const iris=(camFeel&&camFeel.iris)||1;
-  if(typeof p.beamYaw!=='number') p.beamYaw=p.ang;
-  p.beamYaw+=angDiff(p.ang,p.beamYaw)*.22;
-  const beamShift=clamp((p.beamYaw-p.ang)/(FPS_FOV/2),-1,1)*VW*.34;
   const darkA=clamp((C.cave?.90:.87)*iris,.76,.94);
   dk.globalCompositeOperation='source-over';
   dk.clearRect(0,0,VW,VH);
@@ -7416,7 +7413,7 @@ function drawWorld(){
   dk.fillStyle=amb; dk.fillRect(0,0,VW,VH);
   if(lit){
     const flick=(p.battery<25&&Math.random()<.22)?.35:1;
-    const cx2=VW/2+beamShift+Math.sin(clock*2.6)*1.2, cy2=horizon+VH*.22;
+    const cx2=VW/2+Math.sin(clock*2.6)*1.2, cy2=horizon+VH*.22;
     const len=VH*(.74+(p.hidden?.1:0));
     const cone=dk.createRadialGradient(cx2,cy2,4,cx2,cy2,len);
     cone.addColorStop(0,`rgba(0,0,0,${(.9*flick).toFixed(3)})`);
@@ -7430,7 +7427,7 @@ function drawWorld(){
   /* ánh ấm trong chùm đèn */
   if(lit){
     ctx.globalCompositeOperation='lighter';
-    const wg=ctx.createRadialGradient(VW/2+beamShift,horizon+VH*.16,4,VW/2+beamShift,horizon+VH*.16,VH*.62);
+    const wg=ctx.createRadialGradient(VW/2,horizon+VH*.16,4,VW/2,horizon+VH*.16,VH*.62);
     wg.addColorStop(0,'rgba(255,232,186,.055)'); wg.addColorStop(.55,'rgba(255,212,152,.022)'); wg.addColorStop(1,'rgba(255,200,140,0)');
     ctx.fillStyle=wg; ctx.fillRect(0,0,VW,VH);
     ctx.globalCompositeOperation='source-over';
