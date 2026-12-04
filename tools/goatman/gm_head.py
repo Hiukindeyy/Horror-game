@@ -113,11 +113,11 @@ def build_head():
     parts.append(sphere(cV, .036, 12, 8, 'dark', bone='head'))
     # ---------------- ears --------------------------------------------
     for sx in (-1, 1):
-        pts = [[sx * .09, .045, -.045], [sx * .16, .055, -.07], [sx * .24, .04, -.085], [sx * .32, -.01, -.09], [sx * .385, -.065, -.08]]
+        pts = [[sx * .09, .045, -.045], [sx * .15, .054, -.066], [sx * .218, .041, -.079], [sx * .286, -.002, -.083], [sx * .341, -.049, -.075]]
         path = catmull(pts, 12)
         u = np.linspace(0, 1, len(path))
-        wid = .050 * np.sin(np.pi * (u * .9 + .1)) ** 1.15 + .0025
-        ear = tube(L2W(path), .0045, wid, sides=8, mat='skinHi', bone='head', cap0=True, cap1=True)
+        wid = .043 * np.sin(np.pi * (u * .9 + .1)) ** 1.15 + .0021
+        ear = tube(L2W(path), .0038, wid, sides=8, mat='skinHi', bone='head', cap0=True, cap1=True)
         T_, N_, B_, pth = ear.ring_axis
         ring = ear.v[:len(path) * 8].reshape(len(path), 8, 3) - pth[:, None, :]
         front = (ring * N_[:, None, :]).sum(-1)       # offset along thickness axis
@@ -139,11 +139,11 @@ def build_head():
 
     # ---------------- horns -------------------------------------------
     for sx in (-1, 1):
-        pts = [[sx * .072, .10, -.045], [sx * .115, .185, -.085], [sx * .19, .235, -.13], [sx * .27, .205, -.16], [sx * .325, .12, -.14],
-               [sx * .335, .03, -.075], [sx * .30, -.035, -.01], [sx * .262, -.06, .03]]
+        pts = [[sx * .072, .095, -.045], [sx * .12, .145, -.07], [sx * .20, .17, -.09], [sx * .285, .155, -.085],
+               [sx * .325, .115, -.05], [sx * .31, .075, -.005], [sx * .265, .065, .035], [sx * .225, .095, .055]]
         path = catmull(pts, 14)
         n = len(path); u = np.linspace(0, 1, n)
-        rad = .030 * (1 - u) ** .8 + .006 * (1 - u) ** .3
+        rad = .036 * (1 - u) ** .8 + .009 * (1 - u) ** .3
         rad[-1] = .003
         ridge = lambda i, t: 1 + .30 * np.sin(i * .62 + t * 1.0) + .05 * np.sin(i * 1.7)
         horn = tube(L2W(path), rad, rad * 1.08, sides=16, mat='boneDk', bone='head', ridge=ridge)
@@ -152,35 +152,16 @@ def build_head():
         ii = np.arange(nr)[:, None]
         ph = np.sin(ii * .62 + tt[None, :] * 1.0)
         crest = (.5 + .5 * ph)
-        dk = np.array([.07, .04, .02]); lt = np.array([.60, .42, .20])
+        dk = np.array([.055, .035, .018]); lt = np.array([.33, .22, .11])
         cl = dk[None, None, :] * (1 - crest[..., None]) + lt[None, None, :] * crest[..., None]
         ng = fbm(horn.v[:nr * sd], 31, 30, 2).reshape(nr, sd)
         cl = cl * (.78 + .3 * ng[..., None])
         u2 = u[:, None, None]
-        cl = cl * (1 - .35 * smooth(.55, 1, u2)) + np.array([.12, .08, .05]) * .35 * smooth(.55, 1, u2) * 0
-        cl = cl * (1 - .6 * smooth(.0, .07, 1 - np.clip(u2 * 12, 0, 1)) * 0)
         # dark dried blood at base
         cl = cl * (1 - .45 * (1 - smooth(0, .09, u2)) * np.array([0, .6, .6])) * (1 - .4 * (1 - smooth(0, .09, u2)))
         cc = np.vstack([cl.reshape(-1, 3), np.tile(lt * .6, (len(horn.v) - nr * sd, 1))])
         horn.c = np.clip(cc / BASE['boneDk'], 0, 1)
         parts.append(horn)
-        # ragged keratin fibres at the tip of the left horn, one long loose strand on the right one
-        tip = path[-1]; tdir = norm(path[-1] - path[-3])
-        if sx < 0:
-            rng = np.random.default_rng(4)
-            for k in range(4):
-                p0 = path[-4]; d0 = norm(path[-1] - path[-4]) + (rng.random(3) - .5) * .9
-                p1 = p0 + norm(d0) * (.035 + .03 * rng.random()); p2 = p1 + norm(d0 + np.array([0, -.5, .2])) * (.03 + .02 * rng.random())
-                cp = catmull([p0, p1, p2], 4)
-                fib = tube(L2W(cp), np.linspace(.0055, .0010, len(cp)), sides=5, mat='boneDk', bone='head')
-                paint(fib, np.tile(np.array([.55, .4, .22]) * (.7 + .5 * rng.random()), (len(fib.v), 1)))
-                parts.append(fib)
-        else:
-            sp = [path[-5], path[-3] + np.array([.01, 0, 0]), path[-1] + np.array([.01, -.02, .02]), path[-1] + np.array([.0, -.10, .04]), path[-1] + np.array([-.03, -.20, .02]), path[-1] + np.array([-.01, -.30, .0])]
-            ps = catmull([L2W(q) for q in sp], 7)
-            strand = tube(ps, np.interp(np.linspace(0, 1, len(ps)), [0, .4, 1], [.0085, .004, .0012]), sides=5, mat='boneDk', bone='head')
-            paint(strand, np.tile(np.array([.5, .38, .2]), (len(strand.v), 1)))
-            parts.append(strand)
         # keratin collar where the horn leaves the skull
         base_c = L2W(path[1]); col_s = sphere(base_c, .042, 12, 8, 'skin', bone='head', squash=(1, .8, 1))
         paint(col_s, np.tile(np.array([.55, .45, .38]) * (.8 + .4 * fbm(col_s.v, 4, 25, 2))[:, None], (1, 1)))
